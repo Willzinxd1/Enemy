@@ -1,20 +1,20 @@
 -- Cadastra as spells e os personagens incluidos no pacote uma vez por perfil.
 do
-  if storage.enemyTimersSharedCatalogV4 ~= true then
+  if storage.enemyTimersSharedCatalogV5 ~= true then
     local bundledSpells = [=[fly kubu,45,2,Fly Kubu,fuga
 kaioken,35,8,Kaioken,utilidade
 ryuken,8,3,Ryuken,utilidade
-ultra ego,50,7,Ultra Ego,fuga
+ultra ego,50,6,Ultra Ego,fuga
 afterimage,60,5,Afterimage,fuga
 makuhoidan,40,3,Makuhoidan,utilidade
 ki sense,30,5,Ki Sense,utilidade
 android barrier,60,4,Android Barrier,fuga
-energy field,60,5,Energy Field,fuga
+energy field,60,4,Energy Field,fuga
 beast awakening,40,10,Beast Awakening,utilidade
 beast rush,4,0,Beast Rush,utilidade
 burning vanish,60,3,Burning Vanish,fuga
 shining sword attack,40,0,Shining Sword,utilidade
-cell rebirth,60,2,Cell Rebirth,fuga
+cell rebirth,60,1,Cell Rebirth,fuga
 cell juniors,60,3,Cell Juniors,fuga
 death vanish,60,3,Death Vanish,fuga
 supernova,60,3,Supernova,utilidade
@@ -51,7 +51,7 @@ counter stance,25,3,Counter Stance,fuga
 dragon command,35,4,Dragon Command,fuga
 dragon mirror,45,4,Dragon Mirror,utilidade
 hakaishin swap,35,1,Hakaishin Swap,fuga
-divine nap,50,2,Divine Nap,fuga
+divine nap,50,1,Divine Nap,fuga
 dying star,50,5,Dying Star,utilidade
 tail strangle,40,3,Tail Strangle,utilidade
 energy overload,45,15,Energy Overload,utilidade
@@ -139,6 +139,7 @@ shikon jewel,45,8,Shikon Jewel,fuga]=]
     storage.enemyTimersSharedCatalogV2 = true
     storage.enemyTimersSharedCatalogV3 = true
     storage.enemyTimersSharedCatalogV4 = true
+    storage.enemyTimersSharedCatalogV5 = true
   end
 end
 
@@ -310,7 +311,9 @@ local function getEnemyCacheStore()
   return enemyCacheStore
 end
 local UNIVERSAL_CHARACTER_SPELL = "fly kubu"
-local BRUISER_FLY_KUBU_COOLDOWN = 35
+local DEFAULT_FLY_KUBU_COOLDOWN = 45
+local BRUISER_FLY_KUBU_COOLDOWN = 25
+local NO_ESCAPE_FLY_KUBU_COOLDOWN = 30
 local BRUISER_CHARACTERS = {
   goku = true,
   gohan = true,
@@ -319,9 +322,19 @@ local BRUISER_CHARACTERS = {
   jiren = true,
   c18 = true
 }
+local NO_ESCAPE_FLY_KUBU_CHARACTERS = {
+  zaiko = true,
+  piccolo = true,
+  buu = true,
+  chilled = true,
+  kuririn = true,
+  vegetto = true,
+  kame = true,
+  kaioh = true
+}
 local getSpellsText
 local refreshEnemyBattleText
-local adjustActiveFlyKubuForBruiser
+local adjustActiveFlyKubuForCharacter
 local characterEditorWindow
 local refreshCharacterEditorList
 local enemyCharacterCacheCatalog = nil
@@ -624,14 +637,30 @@ local function isBruiserCharacterName(characterName)
   return key ~= "" and BRUISER_CHARACTERS[key] == true
 end
 
-local function isBruiserPlayer(playerName)
-  return isBruiserCharacterName(getEnemyPlayerCharacterAssignment(playerName))
+local function isNoEscapeFlyKubuCharacterName(characterName)
+  local key = normalizeEnemyPlayerName(characterName)
+  return key ~= "" and NO_ESCAPE_FLY_KUBU_CHARACTERS[key] == true
+end
+
+local function getCharacterFlyKubuCooldown(characterName, baseCooldown)
+  local base = tonumber(baseCooldown) or DEFAULT_FLY_KUBU_COOLDOWN
+  if base <= 0 then base = DEFAULT_FLY_KUBU_COOLDOWN end
+  if isBruiserCharacterName(characterName) then
+    return math.min(base, BRUISER_FLY_KUBU_COOLDOWN)
+  end
+  if isNoEscapeFlyKubuCharacterName(characterName) then
+    return math.min(base, NO_ESCAPE_FLY_KUBU_COOLDOWN)
+  end
+  return base
 end
 
 local function resolveEffectiveSpellCooldown(playerName, spellName, baseCooldown)
   local cooldown = tonumber(baseCooldown) or 0
-  if normalizeEnemyEscapeSpell(spellName) == UNIVERSAL_CHARACTER_SPELL and isBruiserPlayer(playerName) then
-    return math.min(cooldown > 0 and cooldown or BRUISER_FLY_KUBU_COOLDOWN, BRUISER_FLY_KUBU_COOLDOWN)
+  if normalizeEnemyEscapeSpell(spellName) == UNIVERSAL_CHARACTER_SPELL then
+    local characterName = getEnemyPlayerCharacterAssignment(playerName)
+    if characterName and characterName ~= "" then
+      return getCharacterFlyKubuCooldown(characterName, cooldown)
+    end
   end
   return cooldown
 end
@@ -645,8 +674,8 @@ local function setEnemyPlayerCharacterAssignment(playerName, characterName)
     character = displayName,
     updatedAt = os.time()
   }
-  if adjustActiveFlyKubuForBruiser then
-    adjustActiveFlyKubuForBruiser(playerName, displayName)
+  if adjustActiveFlyKubuForCharacter then
+    adjustActiveFlyKubuForCharacter(playerName, displayName)
   end
   requestEnemyEscapeStateSave()
   return true
@@ -1002,15 +1031,15 @@ local function renderTrackedSpellLabel(playerName, spellName, spellData)
   })
 end
 
-adjustActiveFlyKubuForBruiser = function(playerName, characterName)
-  if not isBruiserCharacterName(characterName) then return end
+adjustActiveFlyKubuForCharacter = function(playerName, characterName)
   local timers, trackedName = findEnemyPlayerTimers(playerName)
   if not timers or type(timers.labels) ~= "table" then return end
   local labelData = timers.labels[UNIVERSAL_CHARACTER_SPELL]
-  if not labelData or labelData.bruiserAdjusted then return end
-  local baseCd = tonumber(labelData.baseCooldown) or 45
-  if baseCd <= BRUISER_FLY_KUBU_COOLDOWN then return end
-  local delta = baseCd - BRUISER_FLY_KUBU_COOLDOWN
+  if not labelData then return end
+  local targetCd = getCharacterFlyKubuCooldown(characterName, DEFAULT_FLY_KUBU_COOLDOWN)
+  local baseCd = tonumber(labelData.baseCooldown) or DEFAULT_FLY_KUBU_COOLDOWN
+  if baseCd == targetCd then return end
+  local delta = baseCd - targetCd
   local now = os.time()
   if tonumber(labelData.expiresAt) then
     labelData.expiresAt = labelData.expiresAt - delta
@@ -1018,8 +1047,7 @@ adjustActiveFlyKubuForBruiser = function(playerName, characterName)
   else
     labelData.cooldown = math.max(0, (tonumber(labelData.cooldown) or 0) - delta)
   end
-  labelData.baseCooldown = BRUISER_FLY_KUBU_COOLDOWN
-  labelData.bruiserAdjusted = true
+  labelData.baseCooldown = targetCd
   labelData.displayCooldown = nil
   renderTrackedSpellLabel(trackedName or playerName, UNIVERSAL_CHARACTER_SPELL, labelData)
   if not timers.friend and refreshEnemyBattleText then
@@ -1047,7 +1075,6 @@ SpellTimers.addTrackedSpell = function(name, spellData, friend)
   end
 
   local now = os.time()
-  local isBruiserFlyKubu = normalizedSpell == UNIVERSAL_CHARACTER_SPELL and isBruiserPlayer(name)
   local cooldown = resolveEffectiveSpellCooldown(name, normalizedSpell, spellData.cooldown)
   local activeCooldown = tonumber(spellData.activeCooldown) or 0
   local expiresAt = now + math.max(cooldown, activeCooldown)
@@ -1077,7 +1104,6 @@ SpellTimers.addTrackedSpell = function(name, spellData, friend)
       label = label,
       cooldown = cooldown,
       baseCooldown = cooldown,
-      bruiserAdjusted = isBruiserFlyKubu,
       cooldownUnknown = spellData.cooldownUnknown == true,
       activeRemaining = activeCooldown,
       expiresAt = expiresAt,
@@ -1090,7 +1116,6 @@ SpellTimers.addTrackedSpell = function(name, spellData, friend)
   else
     currentLabelData.cooldown = cooldown
     currentLabelData.baseCooldown = cooldown
-    currentLabelData.bruiserAdjusted = isBruiserFlyKubu
     currentLabelData.cooldownUnknown = spellData.cooldownUnknown == true
     currentLabelData.activeRemaining = activeCooldown
     currentLabelData.expiresAt = expiresAt
