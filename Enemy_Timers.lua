@@ -6,7 +6,7 @@
 
 -- Aba do bot onde o botao "TimeSpell Enemy" vai aparecer.
 -- Mude para "Tools", "User", "Target", etc., ou deixe nil para usar a aba atual.
-local PANEL_TAB = "User"
+local PANEL_TAB = "Others"
 if PANEL_TAB and PANEL_TAB ~= "" and type(setDefaultTab) == "function" then
   pcall(setDefaultTab, PANEL_TAB)
 end
