@@ -1701,9 +1701,12 @@ do
     {setting = "enemySpellSyncParty", checkbox = "syncParty", name = "party", queue = {}}
   }
   local prefix = "[ET]S|"
+  local CHANNEL_TALK_MODE = (type(MessageModes) == "table" and MessageModes.Channel) or 7
+  local CHANNEL_HIGHLIGHT_MODE = (type(MessageModes) == "table" and MessageModes.ChannelHighlight) or 8
   local nextRequest = 0
   local autoRequestUntil = 0
   local lastWarning, lastWarningAt
+  local syncErrorReported = false
 
   local function syncClock()
     return g_clock and g_clock.millis and g_clock.millis() or now or os.time() * 1000
@@ -1712,20 +1715,53 @@ do
   local function channelKind(id, name)
     if id == 0 then return "guild" end
     name = tostring(name or ""):trim():lower()
+    if name == "guild" or name == "guild chat" or name == "guilda" then return "guild" end
     if name == "party" or name == "grupo" then return "party" end
   end
 
   local function openChannelId(channel)
     local console = modules.game_console
-    for rawId, name in pairs(console and console.channels or {}) do
-      local id = tonumber(rawId)
-      if id and channelKind(id, name) == channel.name then return id end
+    if console and type(console.channels) == "table" then
+      for rawId, name in pairs(console.channels) do
+        local id = tonumber(rawId)
+        if id and (channelKind(id, name) == channel.name or (channel.id ~= nil and id == channel.id)) then
+          return id
+        end
+      end
     end
-    if channel.displayName then
+
+    local tabs = console and console.consoleTabBar
+    if not tabs then
       local root = g_ui.getRootWidget()
-      local tabs = root and root:recursiveGetChildById("consoleTabBar")
-      local tab = tabs and tabs:getTab(channel.displayName)
-      if tab then return tonumber(tab.channelId) end
+      tabs = root and root:recursiveGetChildById("consoleTabBar")
+    end
+    if tabs then
+      if channel.displayName and type(tabs.getTab) == "function" then
+        local ok, tab = pcall(function() return tabs:getTab(channel.displayName) end)
+        if ok and tab and tab.channelId ~= nil then
+          return tonumber(tab.channelId)
+        end
+      end
+      local tabList = type(tabs.tabs) == "table" and tabs.tabs
+      if not tabList and type(tabs.getTabs) == "function" then
+        local ok, list = pcall(function() return tabs:getTabs() end)
+        if ok and type(list) == "table" then tabList = list end
+      end
+      if type(tabList) == "table" then
+        for _, tab in ipairs(tabList) do
+          local id = tonumber(tab and tab.channelId)
+          if id then
+            local tabName = ""
+            if type(tab.getText) == "function" then
+              local ok, text = pcall(function() return tab:getText() end)
+              if ok and type(text) == "string" then tabName = text end
+            end
+            if channelKind(id, tabName) == channel.name or (channel.id ~= nil and id == channel.id) then
+              return id
+            end
+          end
+        end
+      end
     end
   end
 
@@ -1752,7 +1788,7 @@ do
 
   function enemyTimersSync.receive(sender, mode, text, channelId)
     local isSync = text:sub(1, 4) == "[ET]"
-    if mode ~= 7 then return isSync end
+    if mode ~= CHANNEL_TALK_MODE and mode ~= CHANNEL_HIGHLIGHT_MODE then return isSync end
     for _, channel in ipairs(channels) do
       if channelId ~= nil and tonumber(channelId) == openChannelId(channel) then
         if not isSync or storage[channel.setting] ~= true or
@@ -1806,7 +1842,7 @@ do
         if clock > event.expiresAt then
           table.remove(channel.queue, i)
         else
-          g_game.talkChannel(7, id, event.warning)
+          pcall(g_game.talkChannel, CHANNEL_TALK_MODE, id, event.warning)
           table.remove(channel.queue, i)
           channel.nextSend = clock + 1500
           return
@@ -1829,7 +1865,7 @@ do
       table.remove(channel.queue, 1)
     end
     if sent > 0 then
-      g_game.talkChannel(7, id, line)
+      pcall(g_game.talkChannel, CHANNEL_TALK_MODE, id, line)
       channel.nextSend = clock + 1500
     end
   end
@@ -1859,13 +1895,18 @@ do
 
   function enemyTimersSync.channelList(list)
     if not enemyTimersIsCurrent() or type(list) ~= "table" then return end
-    for _, channel in ipairs(channels) do channel.id, channel.displayName = nil, nil end
+    for _, channel in ipairs(channels) do
+      if not openChannelId(channel) then
+        channel.id, channel.displayName = nil, nil
+      end
+    end
     for _, entry in pairs(list) do
       if type(entry) == "table" then
-        local id = tonumber(entry[1])
+        local id = tonumber(entry[1] or entry.id)
+        local entryName = entry[2] or entry.name
         for _, channel in ipairs(channels) do
-          if id and channelKind(id, entry[2]) == channel.name then
-            channel.id, channel.displayName = id, entry[2]
+          if id and channelKind(id, entryName) == channel.name then
+            channel.id, channel.displayName = id, entryName
           end
         end
       end
@@ -1897,41 +1938,47 @@ do
 
   SpellTimers.syncMacro = macro(250, function()
     if not enemyTimersIsCurrent() or not SpellTimers.isEnabled() then return end
-    if not g_game.isOnline() then
-      nextRequest = 0
-      autoRequestUntil = 0
-      lastWarning, lastWarningAt = nil, nil
-      for _, channel in ipairs(channels) do
-        channel.id, channel.displayName = nil, nil
-        channel.nextJoin, channel.nextSend, channel.queue = nil, nil, {}
+    local ok, err = pcall(function()
+      if not g_game.isOnline() then
+        nextRequest = 0
+        autoRequestUntil = 0
+        lastWarning, lastWarningAt = nil, nil
+        for _, channel in ipairs(channels) do
+          channel.id, channel.displayName = nil, nil
+          channel.nextJoin, channel.nextSend, channel.queue = nil, nil, {}
+        end
+        return
       end
-      return
-    end
 
-    local clock = syncClock()
-    local needsChannels = false
-    for _, channel in ipairs(channels) do
-      if storage[channel.setting] == true then
-        local id = openChannelId(channel)
-        if id then
-          channel.id = id
-          flush(channel, id, clock)
-        elseif channel.id and clock >= (channel.nextJoin or 0) then
-          g_game.joinChannel(channel.id)
-          channel.nextJoin = clock + 5000
-          needsChannels = true
-        elseif not channel.id then
-          needsChannels = true
+      local clock = syncClock()
+      local needsChannels = false
+      for _, channel in ipairs(channels) do
+        if storage[channel.setting] == true then
+          local id = openChannelId(channel)
+          if id then
+            channel.id = id
+            flush(channel, id, clock)
+          elseif channel.id and clock >= (channel.nextJoin or 0) then
+            g_game.joinChannel(channel.id)
+            channel.nextJoin = clock + 5000
+            needsChannels = true
+          elseif not channel.id then
+            needsChannels = true
+          end
         end
       end
-    end
-    if needsChannels and clock >= nextRequest then
-      nextRequest = clock + 30000
-      local root = g_ui.getRootWidget()
-      if root and not root:recursiveGetChildById("channelsWindow") then
-        autoRequestUntil = clock + 5000
-        g_game.requestChannels()
+      if needsChannels and clock >= nextRequest then
+        nextRequest = clock + 30000
+        local root = g_ui.getRootWidget()
+        if root and not root:recursiveGetChildById("channelsWindow") then
+          autoRequestUntil = clock + 5000
+          g_game.requestChannels()
+        end
       end
+    end)
+    if not ok and not syncErrorReported then
+      syncErrorReported = true
+      print("[Enemy Timers] sync protegido: " .. tostring(err))
     end
   end)
 end
