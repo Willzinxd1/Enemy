@@ -754,6 +754,16 @@ function enemyEscapeSpellUnavailable(spellData, now)
   return true
 end
 
+-- true se a skill de escape esta ATIVA agora (buff rodando), nao so em cd.
+local function enemyEscapeSpellActive(spellData, now)
+  if type(spellData) ~= "table" then return false end
+  local activeUntil = tonumber(spellData.activeUntil)
+  local activeRemaining = tonumber(spellData.activeRemaining) or 0
+  if activeRemaining > 0 then return true end
+  if activeUntil and now and activeUntil > now then return true end
+  return false
+end
+
 local function evaluateEnemyEscapeState(playerName, creature)
   if isFriendTimerPlayer(playerName, creature) then return nil end
   local configuredSpecials, characterName = getEnemyPlayerResolvedSpecials(playerName)
@@ -780,6 +790,7 @@ local function evaluateEnemyEscapeState(playerName, creature)
   local escapeCount = 0
   local allEscapesUnavailable = true
   local now = os.time()
+  local hasActiveEscape = false
   for spell in pairs(manualSpecials) do
     local timerData = labels[spell]
     local spellEntry = spellData[spell]
@@ -788,6 +799,9 @@ local function evaluateEnemyEscapeState(playerName, creature)
     if timerData then usedCount = usedCount + 1 end
     if isEscape then
       escapeCount = escapeCount + 1
+      if enemyEscapeSpellActive(timerData, now) then
+        hasActiveEscape = true
+      end
       if not enemyEscapeSpellUnavailable(timerData, now) then
         allEscapesUnavailable = false
       end
@@ -802,6 +816,7 @@ local function evaluateEnemyEscapeState(playerName, creature)
   state.manualProfile = true
   state.profileComplete = true
   state.learningMode = false
+  state.hasActiveEscape = hasActiveEscape
   state.killOk = escapeCount > 0 and allEscapesUnavailable
   return state
 end
@@ -814,6 +829,16 @@ EnemyTimersIsKillOk = function(playerName)
   end
   local state = evaluateEnemyEscapeState(playerName)
   return state ~= nil and state.killOk == true
+end
+
+-- true se o jogador tem ALGUMA fuga ATIVA agora (buff de escape/defesa
+-- rodando). Mesma protecao contra reloads do IsKillOk. nil-safe.
+EnemyTimersHasActiveEscape = function(playerName)
+  if not enemyTimersIsCurrent() or type(playerName) ~= "string" or playerName:trim() == "" then
+    return false
+  end
+  local state = evaluateEnemyEscapeState(playerName)
+  return state ~= nil and state.hasActiveEscape == true
 end
 
 local function refreshEnemyEscapeStates()
