@@ -1715,7 +1715,7 @@ do
   local function channelKind(id, name)
     if id == 0 then return "guild" end
     name = tostring(name or ""):trim():lower()
-    if name == "guild" or name == "guild chat" or name == "guilda" then return "guild" end
+    if name:find("guild", 1, true) then return "guild" end
     if name == "party" or name == "grupo" then return "party" end
   end
 
@@ -1774,6 +1774,39 @@ do
     channel.queue[#channel.queue + 1] = event
   end
 
+  local function dumpOpenChannels()
+    local parts = {}
+    local console = modules.game_console
+    if console and type(console.channels) == "table" then
+      for rawId, name in pairs(console.channels) do
+        parts[#parts + 1] = "ch[" .. tostring(rawId) .. "]=" .. tostring(name)
+      end
+    end
+    local tabs = console and console.consoleTabBar
+    if not tabs then
+      local root = g_ui.getRootWidget()
+      tabs = root and root:recursiveGetChildById("consoleTabBar")
+    end
+    if tabs then
+      local tabList = type(tabs.tabs) == "table" and tabs.tabs
+      if not tabList and type(tabs.getTabs) == "function" then
+        local ok, list = pcall(function() return tabs:getTabs() end)
+        if ok and type(list) == "table" then tabList = list end
+      end
+      if type(tabList) == "table" then
+        for _, tab in ipairs(tabList) do
+          local tabName = ""
+          if type(tab.getText) == "function" then
+            local ok, text = pcall(function() return tab:getText() end)
+            if ok and type(text) == "string" then tabName = text end
+          end
+          parts[#parts + 1] = "tab(" .. tostring(tab.channelId) .. ")=" .. tabName
+        end
+      end
+    end
+    return #parts > 0 and table.concat(parts, ", ") or "nenhum"
+  end
+
   function enemyTimersSync.publish(name, spell, timer)
     if storage.enemySpellSyncGuild ~= true and storage.enemySpellSyncParty ~= true then return end
     if not timer or not validField(name, 48) or not validField(spell.spell, 100) then return end
@@ -1782,6 +1815,12 @@ do
     for _, channel in ipairs(channels) do
       if storage[channel.setting] == true then
         enqueue(channel, {key = key, name = name, spell = spell.spell, timer = timer, readyAt = readyAt})
+        local openId = openChannelId(channel)
+        print("[Enemy Timers] sync fila (" .. channel.name .. "): " .. name .. " -> " .. spell.spell ..
+            " | openId=" .. tostring(openId) .. " cachedId=" .. tostring(channel.id))
+        if not openId then
+          print("[Enemy Timers] canais abertos: " .. dumpOpenChannels())
+        end
       end
     end
   end
@@ -1865,7 +1904,10 @@ do
       table.remove(channel.queue, 1)
     end
     if sent > 0 then
-      pcall(g_game.talkChannel, CHANNEL_TALK_MODE, id, line)
+      local sentOk, sentErr = pcall(g_game.talkChannel, CHANNEL_TALK_MODE, id, line)
+      print("[Enemy Timers] sync envio (" .. channel.name .. "): id=" .. tostring(id) ..
+          " mode=" .. tostring(CHANNEL_TALK_MODE) .. " ok=" .. tostring(sentOk) ..
+          (sentOk and "" or (" err=" .. tostring(sentErr))) .. " msg=" .. line)
       channel.nextSend = clock + 1500
     end
   end
