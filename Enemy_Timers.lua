@@ -6,7 +6,7 @@
 
 -- Aba padrao do bot onde o botao "TimeSpell Enemy" vai aparecer.
 -- Pode ser alterada a qualquer momento pelo proprio painel (se nao existir, sera criada).
-local DEFAULT_PANEL_TAB = "Others"
+local DEFAULT_PANEL_TAB = "Main"
 
 local function getConfiguredPanelTab()
   if type(storage.enemyTimersTab) == "string" and storage.enemyTimersTab:trim() ~= "" then
