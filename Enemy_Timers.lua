@@ -1,6 +1,66 @@
+-- ============================================================================
+-- Enemy Timers (TimeSpell Enemy) - Versao Standalone (Independente)
+-- Nao depende do ConfigPanel nem de arquivos .otui externos.
+-- Basta colocar este arquivo .lua na pasta raiz da sua custom!
+-- ============================================================================
+
+-- Aba do bot onde o botao "TimeSpell Enemy" vai aparecer.
+-- Mude para "Tools", "User", "Target", etc., ou deixe nil para usar a aba atual.
+local PANEL_TAB = "Main"
+if PANEL_TAB and PANEL_TAB ~= "" and type(setDefaultTab) == "function" then
+  pcall(setDefaultTab, PANEL_TAB)
+end
+
 -- Cadastra as spells e os personagens incluidos no pacote uma vez por perfil.
+local BUNDLED_CHARACTER_SPECS = {
+  {"Goku", {"fly kubu", "kaioken", "ryuken"}},
+  {"Vegeta", {"fly kubu", "ultra ego", "afterimage"}},
+  {"Piccolo", {"fly kubu", "makuhoidan", "ki sense"}},
+  {"C17", {"fly kubu", "android barrier", "energy field"}},
+  {"Gohan", {"fly kubu", "beast awakening", "beast rush"}},
+  {"Trunks", {"fly kubu", "burning vanish", "shining sword attack"}},
+  {"Cell", {"fly kubu", "cell rebirth", "cell juniors"}},
+  {"Freeza", {"fly kubu", "death vanish", "supernova"}},
+  {"Buu", {"fly kubu", "elastic grab", "chocolate beam"}},
+  {"Broly", {"fly kubu", "wrathful rage", "gigantic roar"}},
+  {"Goten", {"fly kubu", "hide and seek", "fusion dance"}},
+  {"Kuririn", {"fly kubu", "taiyoken", "kienzan break"}},
+  {"Janemba", {"fly kubu", "dimension grab", "hell dimension"}},
+  {"Tapion", {"fly kubu", "sealing sword", "hero flute"}},
+  {"Hitto", {"fly kubu", "time skip", "time cage"}},
+  {"Kefla", {"fly kubu", "limit breaker", "gigantic ray"}},
+  {"Vegetto", {"fly kubu", "potara power", "ki transfer"}},
+  {"Kame", {"fly kubu", "mafuba", "turtle seal"}},
+  {"Kaioh", {"fly kubu", "unlock ability", "kaioshin sanctuary"}},
+  {"Goku Black", {"fly kubu", "rose mist", "divine ritual"}},
+  {"Zamasu", {"fly kubu", "divine regeneration", "immortal body"}},
+  {"Zaiko", {"fly kubu", "soul prison", "evil eye"}},
+  {"Jiren", {"fly kubu", "lone warrior", "counter stance"}},
+  {"Shenron", {"fly kubu", "dragon command", "dragon mirror"}},
+  {"Bills", {"fly kubu", "hakaishin swap", "divine nap"}},
+  {"Chilled", {"fly kubu", "dying star", "tail strangle"}},
+  {"C18", {"fly kubu", "energy overload", "android squad"}},
+  {"Whis", {"fly kubu", "angel staff", "temporal rewind"}},
+  {"Kagome", {"fly kubu", "sacred barrier", "shikon jewel"}}
+}
+
+local function populateBundledCharacters(catalog)
+  if type(catalog) ~= "table" then catalog = {} end
+  if type(catalog.characters) ~= "table" then catalog.characters = {} end
+  local nowTs = os.time()
+  for _, spec in ipairs(BUNDLED_CHARACTER_SPECS) do
+    local charName = spec[1]
+    local spellEntries = {}
+    for _, sp in ipairs(spec[2]) do
+      spellEntries[#spellEntries + 1] = {category = "custom", spell = sp}
+    end
+    catalog.characters[charName] = {name = charName, spells = spellEntries, updatedAt = nowTs}
+  end
+  return catalog
+end
+
 do
-  if storage.enemyTimersSharedCatalogV5 ~= true then
+  if storage.enemyTimersSharedCatalogV5 ~= true or type(storage.SpellTimers) ~= "string" or storage.SpellTimers:trim() == "" then
     local bundledSpells = [=[fly kubu,45,2,Fly Kubu,fuga
 kaioken,35,8,Kaioken,utilidade
 ryuken,8,3,Ryuken,utilidade
@@ -91,48 +151,7 @@ shikon jewel,45,8,Shikon Jewel,fuga]=]
       end
     end
 
-    local bundledCharacterSpecs = {
-      {"Goku", {"fly kubu", "kaioken", "ryuken"}},
-      {"Vegeta", {"fly kubu", "ultra ego", "afterimage"}},
-      {"Piccolo", {"fly kubu", "makuhoidan", "ki sense"}},
-      {"C17", {"fly kubu", "android barrier", "energy field"}},
-      {"Gohan", {"fly kubu", "beast awakening", "beast rush"}},
-      {"Trunks", {"fly kubu", "burning vanish", "shining sword attack"}},
-      {"Cell", {"fly kubu", "cell rebirth", "cell juniors"}},
-      {"Freeza", {"fly kubu", "death vanish", "supernova"}},
-      {"Buu", {"fly kubu", "elastic grab", "chocolate beam"}},
-      {"Broly", {"fly kubu", "wrathful rage", "gigantic roar"}},
-      {"Goten", {"fly kubu", "hide and seek", "fusion dance"}},
-      {"Kuririn", {"fly kubu", "taiyoken", "kienzan break"}},
-      {"Janemba", {"fly kubu", "dimension grab", "hell dimension"}},
-      {"Tapion", {"fly kubu", "sealing sword", "hero flute"}},
-      {"Hitto", {"fly kubu", "time skip", "time cage"}},
-      {"Kefla", {"fly kubu", "limit breaker", "gigantic ray"}},
-      {"Vegetto", {"fly kubu", "potara power", "ki transfer"}},
-      {"Kame", {"fly kubu", "mafuba", "turtle seal"}},
-      {"Kaioh", {"fly kubu", "unlock ability", "kaioshin sanctuary"}},
-      {"Goku Black", {"fly kubu", "rose mist", "divine ritual"}},
-      {"Zamasu", {"fly kubu", "divine regeneration", "immortal body"}},
-      {"Zaiko", {"fly kubu", "soul prison", "evil eye"}},
-      {"Jiren", {"fly kubu", "lone warrior", "counter stance"}},
-      {"Shenron", {"fly kubu", "dragon command", "dragon mirror"}},
-      {"Bills", {"fly kubu", "hakaishin swap", "divine nap"}},
-      {"Chilled", {"fly kubu", "dying star", "tail strangle"}},
-      {"C18", {"fly kubu", "energy overload", "android squad"}},
-      {"Whis", {"fly kubu", "angel staff", "temporal rewind"}},
-      {"Kagome", {"fly kubu", "sacred barrier", "shikon jewel"}}
-    }
-    local catalog = type(storage.enemyCharacterCatalog) == "table" and storage.enemyCharacterCatalog or {}
-    if type(catalog.characters) ~= "table" then catalog.characters = {} end
-    local nowTs = os.time()
-    for _, spec in ipairs(bundledCharacterSpecs) do
-      local charName = spec[1]
-      local spellEntries = {}
-      for _, sp in ipairs(spec[2]) do
-        spellEntries[#spellEntries + 1] = {category = "custom", spell = sp}
-      end
-      catalog.characters[charName] = {name = charName, spells = spellEntries, updatedAt = nowTs}
-    end
+    local catalog = populateBundledCharacters(type(storage.enemyCharacterCatalog) == "table" and storage.enemyCharacterCatalog or {})
     storage.SpellTimers = table.concat(rows, "\n")
     storage.enemyCharacterCatalog = catalog
     storage.enemyTimersSharedCatalogV1 = true
@@ -143,7 +162,9 @@ shikon jewel,45,8,Shikon Jewel,fuga]=]
   end
 end
 
---config
+-- ============================================================================
+-- Config e controle de instancia
+-- ============================================================================
 local screenMargin = 10
 
 -- Evita duas instancias da macro quando o Loader e reexecutado.
@@ -157,12 +178,10 @@ local function enemyTimersIsCurrent()
   return EnemyTimersGeneration == enemyTimersGeneration
 end
 
--- SpellList e manual. Cadastros ja salvos sao preservados; novos comecam vazios.
 if type(storage.SpellTimers) ~= "string" then
   storage.SpellTimers = ""
 end
--- Esta build do cliente pode nao expor a funcao global `next`. Use pairs,
--- que ja e usado pelo restante do modulo, para testar tabelas vazias.
+
 local function enemyTimersHasEntries(value)
   if type(value) ~= "table" then return false end
   for _ in pairs(value) do return true end
@@ -239,30 +258,795 @@ storage.friendTimersWidget = storage.friendTimersWidget or {
 if storage.enemyTimersEnabled == nil then
   storage.enemyTimersEnabled = true
 end
---
 
-local SpellTimers = { }
+local SpellTimers = {}
 SpellTimers.spellDataCache = nil
 SpellTimers.spellDataCacheSource = nil
 
+-- ============================================================================
+-- Templates OTUI inline (nao precisa de arquivo .otui separado)
+-- ============================================================================
+local SETUP_WINDOW_OTUI = [[
+MainWindow
+  id: enemyTimersStandaloneWindow
+  !text: tr('TimeSpell Enemy - Painel')
+  size: 520 390
+  anchors.centerIn: parent
+  @onEscape: self:hide()
+
+  Button
+    id: tsToggleBtn
+    text: Enemy Timers: ON
+    width: 165
+    height: 24
+    anchors.top: parent.top
+    anchors.left: parent.left
+    margin-top: 4
+    font: verdana-11px-rounded
+
+  Button
+    id: tsMoveBtn
+    text: Mover na Tela: OFF
+    width: 165
+    height: 24
+    anchors.top: tsToggleBtn.top
+    anchors.left: tsToggleBtn.right
+    margin-left: 8
+    font: verdana-11px-rounded
+
+  Button
+    id: tsResetPosBtn
+    text: Resetar Pos.
+    height: 24
+    anchors.top: tsToggleBtn.top
+    anchors.left: tsMoveBtn.right
+    anchors.right: parent.right
+    margin-left: 8
+    font: verdana-11px-rounded
+    color: white
+    $hover:
+      color: #ffee00fa
+
+  Button
+    id: tsSpellListBtn
+    text: SpellList
+    width: 235
+    height: 24
+    anchors.top: tsToggleBtn.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    font: verdana-11px-rounded
+    color: white
+    $hover:
+      color: #ffee00fa
+
+  Button
+    id: tsCharactersBtn
+    text: Personagem
+    height: 24
+    anchors.top: tsSpellListBtn.top
+    anchors.left: tsSpellListBtn.right
+    anchors.right: parent.right
+    margin-left: 10
+    font: verdana-11px-rounded
+    color: white
+    $hover:
+      color: #ffee00fa
+
+  HorizontalSeparator
+    id: tsSep1
+    anchors.top: tsSpellListBtn.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 10
+
+  CheckBox
+    id: syncGuild
+    text: Sincronizar pela guild
+    width: 235
+    anchors.top: tsSep1.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    font: verdana-11px-rounded
+
+  CheckBox
+    id: syncParty
+    text: Sincronizar pela party
+    anchors.top: syncGuild.top
+    anchors.left: syncGuild.right
+    anchors.right: parent.right
+    margin-left: 10
+    font: verdana-11px-rounded
+
+  CheckBox
+    id: hideFriendTimers
+    text: Ocultar timers de aliados
+    width: 235
+    anchors.top: syncGuild.bottom
+    anchors.left: parent.left
+    margin-top: 6
+    font: verdana-11px-rounded
+
+  CheckBox
+    id: ignoreSelf
+    text: Ignorar eu mesmo
+    anchors.top: hideFriendTimers.top
+    anchors.left: hideFriendTimers.right
+    anchors.right: parent.right
+    margin-left: 10
+    font: verdana-11px-rounded
+
+  CheckBox
+    id: shareUnjust
+    text: Avisar morte injustificada nos canais selecionados
+    anchors.top: hideFriendTimers.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    font: verdana-11px-rounded
+
+  HorizontalSeparator
+    id: tsSep2
+    anchors.top: shareUnjust.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 10
+
+  Label
+    id: tsPosHeader
+    text: Posicao na Tela (Enemy Timers / Friend Timers)
+    anchors.top: tsSep2.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
+    font: verdana-11px-rounded
+    color: #ffee00fa
+
+  Label
+    id: tsEnemyPosLabel
+    text: Enemy Timers:
+    width: 105
+    anchors.top: tsPosHeader.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    font: verdana-11px-rounded
+    color: #00ff88
+
+  Label
+    id: tsEnemyXLabel
+    text: X:
+    width: 18
+    anchors.verticalCenter: tsEnemyPosLabel.verticalCenter
+    anchors.left: tsEnemyPosLabel.right
+    margin-left: 6
+    font: verdana-11px-rounded
+
+  TextEdit
+    id: tsEnemyX
+    width: 65
+    height: 20
+    anchors.verticalCenter: tsEnemyPosLabel.verticalCenter
+    anchors.left: tsEnemyXLabel.right
+    margin-left: 4
+
+  Label
+    id: tsEnemyYLabel
+    text: Y:
+    width: 18
+    anchors.verticalCenter: tsEnemyPosLabel.verticalCenter
+    anchors.left: tsEnemyX.right
+    margin-left: 12
+    font: verdana-11px-rounded
+
+  TextEdit
+    id: tsEnemyY
+    width: 65
+    height: 20
+    anchors.verticalCenter: tsEnemyPosLabel.verticalCenter
+    anchors.left: tsEnemyYLabel.right
+    margin-left: 4
+
+  Button
+    id: tsApplyEnemyPosBtn
+    text: Aplicar
+    width: 80
+    height: 20
+    anchors.verticalCenter: tsEnemyPosLabel.verticalCenter
+    anchors.left: tsEnemyY.right
+    margin-left: 12
+    font: verdana-11px-rounded
+    color: white
+    $hover:
+      color: #ffee00fa
+
+  Label
+    id: tsFriendPosLabel
+    text: Friend Timers:
+    width: 105
+    anchors.top: tsEnemyPosLabel.bottom
+    anchors.left: parent.left
+    margin-top: 12
+    font: verdana-11px-rounded
+    color: #73d7ff
+
+  Label
+    id: tsFriendXLabel
+    text: X:
+    width: 18
+    anchors.verticalCenter: tsFriendPosLabel.verticalCenter
+    anchors.left: tsFriendPosLabel.right
+    margin-left: 6
+    font: verdana-11px-rounded
+
+  TextEdit
+    id: tsFriendX
+    width: 65
+    height: 20
+    anchors.verticalCenter: tsFriendPosLabel.verticalCenter
+    anchors.left: tsFriendXLabel.right
+    margin-left: 4
+
+  Label
+    id: tsFriendYLabel
+    text: Y:
+    width: 18
+    anchors.verticalCenter: tsFriendPosLabel.verticalCenter
+    anchors.left: tsFriendX.right
+    margin-left: 12
+    font: verdana-11px-rounded
+
+  TextEdit
+    id: tsFriendY
+    width: 65
+    height: 20
+    anchors.verticalCenter: tsFriendPosLabel.verticalCenter
+    anchors.left: tsFriendYLabel.right
+    margin-left: 4
+
+  Button
+    id: tsApplyFriendPosBtn
+    text: Aplicar
+    width: 80
+    height: 20
+    anchors.verticalCenter: tsFriendPosLabel.verticalCenter
+    anchors.left: tsFriendY.right
+    margin-left: 12
+    font: verdana-11px-rounded
+    color: white
+    $hover:
+      color: #ffee00fa
+
+  Label
+    id: tsPosHint
+    text: Ative 'Mover na Tela' para arrastar Enemy Timers e Friend Timers com o mouse, ou ajuste X e Y acima.
+    anchors.top: tsFriendPosLabel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 12
+    height: 30
+    text-wrap: true
+    font: verdana-11px-rounded
+    color: #bbbbbb
+
+  HorizontalSeparator
+    id: footerSeparator
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: closeButton.top
+    margin-bottom: 8
+
+  Label
+    id: statusLabel
+    text: Pronto.
+    anchors.left: parent.left
+    anchors.right: closeButton.left
+    anchors.verticalCenter: closeButton.verticalCenter
+    margin-right: 10
+    font: verdana-11px-rounded
+    color: #bbbbbb
+
+  Button
+    id: closeButton
+    !text: tr('Fechar')
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    size: 76 22
+]]
+
+local SPELL_ROW_OTUI = [[
+UIWidget
+  height: 20
+  focusable: true
+  text-offset: 5 2
+  font: verdana-11px-rounded
+  background-color: alpha
+  $hover:
+    background-color: #ffffff22
+  $focus:
+    background-color: #ffffff33
+
+  UIButton
+    id: remove
+    text: X
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 18
+    height: 18
+    margin-right: 2
+    color: #ff7777
+]]
+
+local SPELL_EDITOR_OTUI = [[
+MainWindow
+  id: enemySpellEditorWindow
+  !text: tr('Spells do Enemy')
+  size: 680 495
+  anchors.centerIn: parent
+  @onEscape: self:hide()
+
+  Label
+    id: hint
+    text: Cadastre manualmente o nome do especial, o tempo ativo e o cooldown.
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 28
+    text-wrap: true
+    text-align: center
+    font: verdana-11px-rounded
+
+  Label
+    id: searchLabel
+    text: Pesquisar:
+    width: 70
+    anchors.left: parent.left
+    anchors.top: hint.bottom
+    margin-top: 4
+    margin-left: 4
+
+  TextEdit
+    id: searchEdit
+    anchors.left: searchLabel.right
+    width: 235
+    anchors.top: hint.bottom
+    margin-top: 1
+    margin-left: 6
+    height: 22
+
+  CheckBox
+    id: hideFriendTimers
+    text: Ocultar timers de aliados
+    anchors.left: parent.left
+    anchors.top: searchEdit.bottom
+    margin-left: 4
+    margin-top: 5
+    size: 185 20
+
+  CheckBox
+    id: ignoreSelf
+    text: Ignorar eu mesmo
+    anchors.left: hideFriendTimers.right
+    anchors.top: hideFriendTimers.top
+    margin-left: 4
+    size: 122 20
+
+  TextList
+    id: spellList
+    anchors.left: parent.left
+    anchors.top: hideFriendTimers.bottom
+    anchors.bottom: separator.top
+    width: 315
+    margin-top: 6
+    margin-bottom: 8
+    padding: 2
+    vertical-scrollbar: spellListScrollBar
+
+  VerticalScrollBar
+    id: spellListScrollBar
+    anchors.top: spellList.top
+    anchors.bottom: spellList.bottom
+    anchors.right: spellList.right
+    step: 18
+    pixels-scroll: true
+
+  UIWidget
+    id: verticalSep
+    width: 1
+    background-color: #ffffff33
+    anchors.top: hint.bottom
+    anchors.bottom: separator.top
+    anchors.left: spellList.right
+    margin-top: 6
+    margin-bottom: 8
+    margin-left: 10
+
+  Label
+    id: spellLabel
+    text: Spell original:
+    anchors.left: verticalSep.right
+    anchors.top: hint.bottom
+    margin-left: 16
+    margin-top: 12
+
+  TextEdit
+    id: spellName
+    anchors.left: spellLabel.left
+    anchors.right: parent.right
+    anchors.top: spellLabel.bottom
+    margin-top: 5
+    margin-right: 14
+    height: 22
+
+  Label
+    id: aliasLabel
+    text: Apelido exibido:
+    anchors.left: spellLabel.left
+    anchors.top: spellName.bottom
+    margin-top: 16
+
+  TextEdit
+    id: alias
+    anchors.left: spellLabel.left
+    anchors.right: parent.right
+    anchors.top: aliasLabel.bottom
+    margin-top: 5
+    margin-right: 14
+    height: 22
+
+  Label
+    id: activeLabel
+    text: Ativo (segundos):
+    anchors.left: spellLabel.left
+    anchors.top: alias.bottom
+    margin-top: 16
+
+  TextEdit
+    id: active
+    anchors.left: spellLabel.left
+    anchors.right: parent.right
+    anchors.top: activeLabel.bottom
+    margin-top: 5
+    margin-right: 14
+    height: 22
+
+  Label
+    id: cooldownLabel
+    text: Cooldown (segundos):
+    anchors.left: spellLabel.left
+    anchors.top: active.bottom
+    margin-top: 14
+
+  TextEdit
+    id: cooldown
+    anchors.left: spellLabel.left
+    anchors.right: parent.right
+    anchors.top: cooldownLabel.bottom
+    margin-top: 5
+    margin-right: 14
+    height: 22
+
+  Label
+    id: categoryLabel
+    text: Categoria (KILL OK):
+    anchors.left: spellLabel.left
+    anchors.top: cooldown.bottom
+    margin-top: 14
+
+  Button
+    id: categoryFugaBtn
+    text: Fuga
+    anchors.left: spellLabel.left
+    anchors.top: categoryLabel.bottom
+    margin-top: 5
+    size: 150 22
+
+  Button
+    id: categoryUtilBtn
+    text: Utilidade
+    anchors.left: categoryFugaBtn.right
+    anchors.right: parent.right
+    anchors.top: categoryFugaBtn.top
+    margin-left: 8
+    margin-right: 14
+    height: 22
+
+  Label
+    id: summary
+    anchors.left: spellLabel.left
+    anchors.right: parent.right
+    anchors.top: categoryFugaBtn.bottom
+    margin-top: 12
+    margin-right: 14
+    height: 54
+    text-wrap: true
+    text-auto-resize: false
+    color: #c9b49e
+
+  HorizontalSeparator
+    id: separator
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: closeButton.top
+    margin-bottom: 8
+
+  Button
+    id: saveButton
+    text: Salvar alteracao
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-left: 8
+    margin-bottom: 8
+    size: 110 22
+
+  Button
+    id: deleteButton
+    text: Remover especial
+    anchors.left: saveButton.right
+    anchors.bottom: parent.bottom
+    margin-left: 6
+    margin-bottom: 8
+    size: 112 22
+
+  Button
+    id: newButton
+    text: Novo especial
+    anchors.left: deleteButton.right
+    anchors.bottom: parent.bottom
+    margin-left: 6
+    margin-bottom: 8
+    size: 104 22
+
+  Button
+    id: closeButton
+    !text: tr('Fechar')
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    margin-bottom: 8
+    size: 64 22
+]]
+
+local CHARACTER_ROW_OTUI = [[
+UIWidget
+  height: 20
+  focusable: true
+  phantom: false
+  text-offset: 7 2
+  font: verdana-11px-rounded
+  color: #dedede
+  background-color: alpha
+  $hover:
+    background-color: #ffffff18
+  $focus:
+    background-color: #5cb85c44
+]]
+
+local CHARACTER_EDITOR_OTUI = [[
+MainWindow
+  id: enemyCharacterEditorWindow
+  !text: tr('Especiais por personagem')
+  size: 720 470
+  anchors.centerIn: parent
+  @onEscape: self:hide()
+
+  Label
+    id: hint
+    text: Cadastre manualmente cada personagem e os especiais que ele pode usar. Fly kubu e incluido para todos.
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 34
+    text-wrap: true
+    text-align: center
+    font: verdana-11px-rounded
+
+  Label
+    id: countLabel
+    anchors.left: parent.left
+    anchors.right: manualModeLabel.left
+    anchors.top: hint.bottom
+    margin-left: 8
+    margin-right: 8
+    margin-top: 2
+    height: 18
+
+  Label
+    id: manualModeLabel
+    text: MODO MANUAL
+    anchors.right: parent.right
+    anchors.top: hint.bottom
+    margin-right: 8
+    margin-top: 2
+    height: 18
+    color: #b8e986
+
+  Label
+    id: searchLabel
+    text: Pesquisar:
+    anchors.left: parent.left
+    anchors.top: countLabel.bottom
+    margin-left: 8
+    margin-top: 5
+    width: 70
+    height: 20
+
+  TextEdit
+    id: searchEdit
+    anchors.left: searchLabel.right
+    anchors.top: countLabel.bottom
+    margin-left: 6
+    margin-top: 2
+    width: 235
+    height: 22
+
+  TextList
+    id: characterList
+    anchors.left: parent.left
+    anchors.top: searchEdit.bottom
+    anchors.bottom: separator.top
+    margin-left: 8
+    margin-top: 6
+    margin-bottom: 8
+    width: 315
+    padding: 2
+    background-color: #00000055
+    vertical-scrollbar: characterListScrollBar
+
+  VerticalScrollBar
+    id: characterListScrollBar
+    anchors.top: characterList.top
+    anchors.bottom: characterList.bottom
+    anchors.right: characterList.right
+    step: 18
+    pixels-scroll: true
+
+  UIWidget
+    id: verticalSep
+    width: 1
+    background-color: #ffffff33
+    anchors.top: hint.bottom
+    anchors.bottom: separator.top
+    anchors.left: characterList.right
+    margin-top: 6
+    margin-bottom: 8
+    margin-left: 10
+
+  Label
+    id: characterLabel
+    text: Nome do personagem:
+    anchors.left: verticalSep.right
+    anchors.top: hint.bottom
+    margin-left: 16
+    margin-top: 8
+
+  TextEdit
+    id: characterName
+    anchors.left: characterLabel.left
+    anchors.right: parent.right
+    anchors.top: characterLabel.bottom
+    margin-top: 5
+    margin-right: 14
+    height: 22
+
+  Label
+    id: spellsLabel
+    text: Especiais do personagem (um por linha):
+    anchors.left: characterLabel.left
+    anchors.top: characterName.bottom
+    margin-top: 14
+    height: 20
+
+  TextEdit
+    id: spells
+    anchors.left: characterLabel.left
+    anchors.right: parent.right
+    anchors.top: spellsLabel.bottom
+    anchors.bottom: separator.top
+    margin-top: 5
+    margin-right: 14
+    margin-bottom: 8
+    text-wrap: true
+    multiline: true
+    background-color: #00000055
+
+  HorizontalSeparator
+    id: separator
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: closeButton.top
+    margin-bottom: 8
+
+  Button
+    id: saveButton
+    text: Salvar personagem
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-left: 8
+    margin-bottom: 8
+    size: 132 22
+
+  Button
+    id: resetButton
+    text: Limpar campos
+    anchors.left: saveButton.right
+    anchors.bottom: parent.bottom
+    margin-left: 6
+    margin-bottom: 8
+    size: 118 22
+
+  Button
+    id: deleteButton
+    text: Remover personagem
+    anchors.left: resetButton.right
+    anchors.bottom: parent.bottom
+    margin-left: 6
+    margin-bottom: 8
+    size: 138 22
+
+  Button
+    id: newButton
+    text: Novo personagem
+    anchors.left: deleteButton.right
+    anchors.bottom: parent.bottom
+    margin-left: 6
+    margin-bottom: 8
+    size: 126 22
+
+  Button
+    id: closeButton
+    !text: tr('Fechar')
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-right: 8
+    margin-bottom: 8
+    size: 64 22
+]]
+
+-- ============================================================================
+-- Persistencia em disco / storage (com fallback automatico)
+-- ============================================================================
 local ENEMY_CHARACTER_CATALOG_KEY = "enemyCharacterCatalog"
 local ENEMY_PLAYER_CHARACTER_KEY = "enemyPlayerCharacterAssignments"
 local ENEMY_EMBLEM_FRIENDS_KEY = "enemyTimersEmblemFriends"
-local ENEMY_CACHE_PATH = ((type(configDir) == "string" and configDir ~= "") and configDir or ".") .. "/configs/enemy_cache.json"
+local ENEMY_CACHE_DIR = ((type(configDir) == "string" and configDir ~= "") and configDir or ".") .. "/configs"
+local ENEMY_CACHE_PATH = ENEMY_CACHE_DIR .. "/enemy_cache.json"
 local enemyCacheStore = nil
 local enemyCacheSavePending = false
 
 local function writeEnemyCacheToDisk()
   enemyCacheSavePending = false
   if not enemyCacheStore then return end
-  if not (json and type(json.encode) == "function") then return end
-  local ok, encoded = pcall(json.encode, enemyCacheStore)
-  if not ok or type(encoded) ~= "string" then return end
+  local wroteToDisk = false
 
-  if g_resources and type(g_resources.writeFileContents) == "function" then
-    pcall(g_resources.writeFileContents, ENEMY_CACHE_PATH, encoded)
-  elseif type(writeFile) == "function" then
-    pcall(writeFile, ENEMY_CACHE_PATH, encoded)
+  if json and type(json.encode) == "function" then
+    local ok, encoded = pcall(json.encode, enemyCacheStore)
+    if ok and type(encoded) == "string" then
+      if g_resources and type(g_resources.makeDir) == "function" then
+        local exists = type(g_resources.directoryExists) == "function" and g_resources.directoryExists(ENEMY_CACHE_DIR)
+        if not exists then
+          pcall(g_resources.makeDir, ENEMY_CACHE_DIR)
+        end
+      end
+      if g_resources and type(g_resources.writeFileContents) == "function" then
+        local wOk, wRes = pcall(g_resources.writeFileContents, ENEMY_CACHE_PATH, encoded)
+        if wOk and wRes ~= false then
+          if type(g_resources.fileExists) ~= "function" or g_resources.fileExists(ENEMY_CACHE_PATH) then
+            wroteToDisk = true
+          end
+        end
+      elseif type(writeFile) == "function" then
+        local wOk = pcall(writeFile, ENEMY_CACHE_PATH, encoded)
+        if wOk then
+          wroteToDisk = true
+        end
+      end
+    end
+  end
+
+  if not wroteToDisk then
+    storage._enemyTimersCacheBackup = enemyCacheStore
+  else
+    storage._enemyTimersCacheBackup = nil
   end
 end
 
@@ -291,9 +1075,13 @@ local function getEnemyCacheStore()
     end
   end
 
+  if not loaded and type(storage._enemyTimersCacheBackup) == "table" then
+    loaded = storage._enemyTimersCacheBackup
+  end
+
   enemyCacheStore = loaded or {}
 
-  -- Migra eventuais caches antigos de storage para configs/enemy_cache.json e limpa do storage principal
+  -- Migra eventuais caches antigos de storage para configs/enemy_cache.json
   local migrated = false
   for _, key in ipairs({ENEMY_CHARACTER_CATALOG_KEY, ENEMY_PLAYER_CHARACTER_KEY, ENEMY_EMBLEM_FRIENDS_KEY}) do
     if type(storage[key]) == "table" then
@@ -310,6 +1098,7 @@ local function getEnemyCacheStore()
 
   return enemyCacheStore
 end
+
 local UNIVERSAL_CHARACTER_SPELL = "fly kubu"
 local DEFAULT_FLY_KUBU_COOLDOWN = 45
 local BRUISER_FLY_KUBU_COOLDOWN = 25
@@ -350,7 +1139,7 @@ local function invalidateEnemyCharacterCache()
 end
 
 local function enemyTimersConfigName()
-  local configName = "KINHO DBO"
+  local configName = ""
   pcall(function()
     local option = modules.game_bot.contentsPanel.config:getCurrentOption()
     if option and option.text and option.text:trim() ~= "" then configName = option.text:trim() end
@@ -362,11 +1151,12 @@ local function readEnemyConfigFile(fileName)
   if not (g_resources and g_resources.readFileContents) then return nil end
   local configName = enemyTimersConfigName()
   local paths = {
-    "/bot/" .. configName .. "/configs/" .. fileName,
-    "/bot/KINHO DBO/configs/" .. fileName,
     "/configs/" .. fileName,
     "configs/" .. fileName
   }
+  if configName ~= "" then
+    table.insert(paths, 1, "/bot/" .. configName .. "/configs/" .. fileName)
+  end
   for _, path in ipairs(paths) do
     local ok, value = pcall(g_resources.readFileContents, path)
     if ok and type(value) == "string" and value:trim() ~= "" then return value end
@@ -406,10 +1196,12 @@ local function ensureEnemyCharacterCatalog()
   local store = getEnemyCacheStore()
   local catalog = store[ENEMY_CHARACTER_CATALOG_KEY]
   if type(catalog) ~= "table" then catalog = {} end
-  -- O catalogo e manual: nao importa os personagens padrao/configurados.
-  -- Entradas ja salvas continuam disponiveis para edicao.
   catalog._version = 4
   catalog.characters = type(catalog.characters) == "table" and catalog.characters or {}
+  if not enemyTimersHasEntries(catalog.characters) then
+    populateBundledCharacters(catalog)
+    scheduleEnemyCacheSave()
+  end
   store[ENEMY_CHARACTER_CATALOG_KEY] = catalog
   return catalog
 end
@@ -754,7 +1546,6 @@ function enemyEscapeSpellUnavailable(spellData, now)
   return true
 end
 
--- true se a skill de escape esta ATIVA agora (buff rodando), nao so em cd.
 local function enemyEscapeSpellActive(spellData, now)
   if type(spellData) ~= "table" then return false end
   local activeUntil = tonumber(spellData.activeUntil)
@@ -821,8 +1612,6 @@ local function evaluateEnemyEscapeState(playerName, creature)
   return state
 end
 
--- API de leitura para outras macros do bot priorizarem o mesmo estado que o
--- Enemy Spell mostra no Battle. A chamada e protegida contra reloads.
 EnemyTimersIsKillOk = function(playerName)
   if not enemyTimersIsCurrent() or type(playerName) ~= "string" or playerName:trim() == "" then
     return false
@@ -831,8 +1620,6 @@ EnemyTimersIsKillOk = function(playerName)
   return state ~= nil and state.killOk == true
 end
 
--- true se o jogador tem ALGUMA fuga ATIVA agora (buff de escape/defesa
--- rodando). Mesma protecao contra reloads do IsKillOk. nil-safe.
 EnemyTimersHasActiveEscape = function(playerName)
   if not enemyTimersIsCurrent() or type(playerName) ~= "string" or playerName:trim() == "" then
     return false
@@ -850,6 +1637,9 @@ end
 
 SpellTimers.escapeStates = ensureEnemyEscapeStateStorage()
 
+-- ============================================================================
+-- Widgets flutuantes (Enemy Timers e Friend Timers) e Painel Standalone
+-- ============================================================================
 SpellTimers.UIString = [[
 UIWidget
   id: skillPanel
@@ -868,15 +1658,14 @@ OutlineLabel < Label
   phantom: true
   anchors.left: parent.left
   $first:
-    anchors.top: parent.top 
+    anchors.top: parent.top
   $!first:
-    anchors.top: prev.bottom 
-
+    anchors.top: prev.bottom
 ]]
 
 SpellTimers.UIString = SpellTimers.UIString:gsub("P_HOLDER_MR", screenMargin)
 
-SpellTimers.setupWindow = g_ui.createWidget("KinhoEnemyTimersSetupWindow", g_ui.getRootWidget())
+SpellTimers.setupWindow = setupUI(SETUP_WINDOW_OTUI, g_ui.getRootWidget())
 SpellTimers.setupWindow:hide()
 
 SpellTimers.panel = setupUI(SpellTimers.UIString, g_ui.getRootWidget())
@@ -885,8 +1674,11 @@ SpellTimers.panel:setPosition({
   x = tonumber(storage.enemyTimersWidget.x) or 50,
   y = tonumber(storage.enemyTimersWidget.y) or 50
 })
-SpellTimers.friendPanel = setupUI(SpellTimers.UIString:match("^(.-)\nOutlineLabel"):gsub("skillPanel", "friendSkillPanel"),
-    g_ui.getRootWidget())
+
+SpellTimers.friendPanel = setupUI(
+  SpellTimers.UIString:match("^(.-)\nOutlineLabel"):gsub("skillPanel", "friendSkillPanel"),
+  g_ui.getRootWidget()
+)
 SpellTimers.friendPanel:breakAnchors()
 SpellTimers.friendPanel:setPosition({
   x = tonumber(storage.friendTimersWidget.x) or ((tonumber(storage.enemyTimersWidget.x) or 50) + 230),
@@ -899,7 +1691,31 @@ SpellTimers.isEnabled = function()
   return storage.enemyTimersEnabled ~= false
 end
 
+local syncingSetupWindowUI = false
+local syncSetupWindowPositions
+local refreshSetupWindowUI
+
+local function setSetupStatus(msg, color)
+  if SpellTimers.setupWindow and SpellTimers.setupWindow.statusLabel then
+    pcall(function()
+      SpellTimers.setupWindow.statusLabel:setText(tostring(msg or ""))
+      SpellTimers.setupWindow.statusLabel:setColor(color or "#bbbbbb")
+    end)
+  end
+end
+
+local function updateStandaloneToggleBtn(btn, label, active)
+  if not btn then return end
+  pcall(function()
+    btn:setText(label .. ": " .. (active and "ON" or "OFF"))
+    btn:setColor(active and "#00ff88" or "white")
+  end)
+end
+
 local function notifyEnemyTimersPositionChanged()
+  if syncSetupWindowPositions then
+    pcall(syncSetupWindowPositions)
+  end
   if EnemyTimersAPI and type(EnemyTimersAPI.onPositionChanged) == "function" then
     pcall(EnemyTimersAPI.onPositionChanged)
   end
@@ -968,8 +1784,8 @@ SpellTimers.setMoveMode = function(enabled)
   if SpellTimers.refreshPanelBounds then
     pcall(SpellTimers.refreshPanelBounds)
   end
-  if SpellTimers.setupWindow and SpellTimers.setupWindow.moveButton then
-    SpellTimers.setupWindow.moveButton:setText(SpellTimers.moveMode and "Pronto" or "Mover")
+  if SpellTimers.setupWindow and SpellTimers.setupWindow.tsMoveBtn then
+    updateStandaloneToggleBtn(SpellTimers.setupWindow.tsMoveBtn, "Mover na Tela", SpellTimers.moveMode)
   end
 end
 
@@ -1035,7 +1851,7 @@ SpellTimers.addLabel = function(text, color, friend)
   return label
 end
 
-SpellTimers.addLabel("Enemy Timers","green")
+SpellTimers.addLabel("Enemy Timers", "green")
 SpellTimers.addLabel("Friend Timers", "#73d7ff", true)
 
 local function renderTrackedSpellLabel(playerName, spellName, spellData)
@@ -1087,12 +1903,8 @@ SpellTimers.addTrackedSpell = function(name, spellData, friend)
   if characterSpecials then
     allowed = characterSpecials[normalizedSpell] == true
   elseif getEnemyPlayerCharacterAssignment(name) then
-    -- Uma atribuicao antiga/invalida nao deve liberar especiais de outras
-    -- classes enquanto o perfil correspondente nao existir.
     allowed = false
   else
-    -- Antes de identificar a classe, so registra nomes presentes em algum
-    -- perfil de personagem manual; uma fala nunca cria novos especiais.
     allowed = isEnemyCharacterCatalogSpell(normalizedSpell)
   end
   if not allowed then
@@ -1116,8 +1928,6 @@ SpellTimers.addTrackedSpell = function(name, spellData, friend)
   currentTimer = SpellTimers.timers[name]
   local currentLabelData = currentTimer.labels[spellData.spell]
 
-  -- Evita reiniciar o mesmo cooldown quando o servidor repete a mesma fala
-  -- ou quando outro callback entrega o evento duplicado.
   if currentLabelData and tonumber(currentLabelData.expiresAt) and
       currentLabelData.expiresAt > now then
     return
@@ -1159,20 +1969,34 @@ SpellTimers.addTrackedSpell = function(name, spellData, friend)
   return currentTimer.labels[spellData.spell]
 end
 
-local spellEditorWindow = g_ui.createWidget("KinhoEnemySpellEditor", g_ui.getRootWidget())
+-- ============================================================================
+-- Editor de SpellList
+-- ============================================================================
+local spellEditorWindow = setupUI(SPELL_EDITOR_OTUI, g_ui.getRootWidget())
 spellEditorWindow:hide()
 spellEditorWindow.hideFriendTimers:setChecked(storage.enemySpellHideFriendTimers == true)
 spellEditorWindow.ignoreSelf:setChecked(storage.enemySpellIgnoreSelf ~= false)
 spellEditorWindow.hideFriendTimers.onCheckChange = function(_, checked)
   storage.enemySpellHideFriendTimers = checked == true
+  if SpellTimers.setupWindow and SpellTimers.setupWindow.hideFriendTimers and not syncingSetupWindowUI then
+    syncingSetupWindowUI = true
+    SpellTimers.setupWindow.hideFriendTimers:setChecked(checked == true)
+    syncingSetupWindowUI = false
+  end
   SpellTimers.updatePanelsVisibility()
   SpellTimers.refreshPanelBounds()
   requestEnemyEscapeStateSave()
 end
 spellEditorWindow.ignoreSelf.onCheckChange = function(_, checked)
   storage.enemySpellIgnoreSelf = checked == true
+  if SpellTimers.setupWindow and SpellTimers.setupWindow.ignoreSelf and not syncingSetupWindowUI then
+    syncingSetupWindowUI = true
+    SpellTimers.setupWindow.ignoreSelf:setChecked(checked == true)
+    syncingSetupWindowUI = false
+  end
   requestEnemyEscapeStateSave()
 end
+
 local selectedSpellIndex = nil
 local selectedSpellCategory = "fuga"
 
@@ -1210,7 +2034,6 @@ end
 updateSpellCategoryButtons("fuga")
 
 local function readSpellEditorEntries()
-  -- A lista vem somente do cadastro salvo pelo usuario no editor.
   local entries = {}
   local globalCategories = enemyGlobalSpecialCategories()
   for _, line in ipairs((storage.SpellTimers or ""):split("\n")) do
@@ -1256,7 +2079,7 @@ local function refreshSpellEditorList()
   for index, entry in ipairs(entries) do
     local haystack = (entry.alias .. " " .. entry.spell .. " " .. entry.category):lower()
     if filter == "" or haystack:find(filter, 1, true) then
-      local rowOk, row = pcall(g_ui.createWidget, "KinhoEnemySpellRow", list)
+      local rowOk, row = pcall(setupUI, SPELL_ROW_OTUI, list)
       if not rowOk or not row then
         row = g_ui.createWidget("Label", list)
         row:setHeight(20)
@@ -1356,7 +2179,10 @@ local function openSpellConfigEditor()
   spellEditorWindow:focus()
 end
 
-characterEditorWindow = g_ui.createWidget("KinhoEnemyCharacterEditor", g_ui.getRootWidget())
+-- ============================================================================
+-- Editor de Personagens
+-- ============================================================================
+characterEditorWindow = setupUI(CHARACTER_EDITOR_OTUI, g_ui.getRootWidget())
 characterEditorWindow:hide()
 local selectedCharacterName = nil
 local selectedCharacterRow = nil
@@ -1393,7 +2219,7 @@ end
 
 local function createCharacterEditorRow(list)
   local row
-  local rowOk = pcall(function() row = g_ui.createWidget("KinhoEnemyCharacterRow", list) end)
+  local rowOk = pcall(function() row = setupUI(CHARACTER_ROW_OTUI, list) end)
   if not rowOk or not row then row = g_ui.createWidget("Label", list) end
   row:setHeight(20)
   pcall(function() row:setFocusable(true) end)
@@ -1471,7 +2297,6 @@ local function openCharacterEditor()
   characterEditorWindow:raise()
   characterEditorWindow:focus()
 
-  -- Atualiza a lista no ciclo seguinte para materializar as linhas no primeiro desenho.
   schedule(0, function()
     if not enemyTimersIsCurrent() then return end
     local ok, err = pcall(function()
@@ -1583,33 +2408,138 @@ end
 characterEditorWindow.searchEdit.onTextChange = refreshCharacterEditorList
 characterEditorWindow.closeButton.onClick = function() characterEditorWindow:hide() end
 
--- Integrado na aba TimeSpell do ConfigPanel (sem botao solto na aba User).
+-- ============================================================================
+-- Logica do Painel Standalone (independente do ConfigPanel)
+-- ============================================================================
+syncSetupWindowPositions = function()
+  local win = SpellTimers.setupWindow
+  if not win or (win.isDestroyed and win:isDestroyed()) then return end
+  local enemyPos = {
+    x = (SpellTimers.panel and SpellTimers.panel:getX()) or tonumber(storage.enemyTimersWidget.x) or 50,
+    y = (SpellTimers.panel and SpellTimers.panel:getY()) or tonumber(storage.enemyTimersWidget.y) or 50
+  }
+  local friendPos = {
+    x = (SpellTimers.friendPanel and SpellTimers.friendPanel:getX()) or tonumber(storage.friendTimersWidget.x) or 280,
+    y = (SpellTimers.friendPanel and SpellTimers.friendPanel:getY()) or tonumber(storage.friendTimersWidget.y) or 50
+  }
+  pcall(function()
+    win.tsEnemyX:setText(tostring(math.floor(tonumber(enemyPos.x) or 50)))
+    win.tsEnemyY:setText(tostring(math.floor(tonumber(enemyPos.y) or 50)))
+    win.tsFriendX:setText(tostring(math.floor(tonumber(friendPos.x) or 280)))
+    win.tsFriendY:setText(tostring(math.floor(tonumber(friendPos.y) or 50)))
+  end)
+end
+
+refreshSetupWindowUI = function()
+  local win = SpellTimers.setupWindow
+  if not win or (win.isDestroyed and win:isDestroyed()) then return end
+  syncingSetupWindowUI = true
+  updateStandaloneToggleBtn(win.tsToggleBtn, "Enemy Timers", SpellTimers.isEnabled())
+  updateStandaloneToggleBtn(win.tsMoveBtn, "Mover na Tela", SpellTimers.moveMode == true)
+  win.syncGuild:setChecked(storage.enemySpellSyncGuild == true)
+  win.syncParty:setChecked(storage.enemySpellSyncParty == true)
+  win.hideFriendTimers:setChecked(storage.enemySpellHideFriendTimers == true)
+  win.ignoreSelf:setChecked(storage.enemySpellIgnoreSelf ~= false)
+  win.shareUnjust:setChecked(storage.enemySpellShareUnjust == true)
+  syncSetupWindowPositions()
+  syncingSetupWindowUI = false
+end
+
+local function closeEnemyTimersSetupWindow()
+  SpellTimers.setMoveMode(false)
+  if SpellTimers.setupWindow then
+    SpellTimers.setupWindow:hide()
+  end
+end
+
 local function openEnemyTimersSetupWindow()
   if not enemyTimersIsCurrent() then return end
+  refreshSetupWindowUI()
   SpellTimers.setupWindow:show()
   SpellTimers.setupWindow:raise()
   SpellTimers.setupWindow:focus()
 end
 
-SpellTimers.setupWindow.closeButton.onClick = function(widget)
-  SpellTimers.setMoveMode(false)
-  SpellTimers.setupWindow:hide()
+SpellTimers.setupWindow.onEscape = closeEnemyTimersSetupWindow
+SpellTimers.setupWindow.closeButton.onClick = closeEnemyTimersSetupWindow
+
+SpellTimers.setupWindow.tsToggleBtn.onClick = function()
+  local nextState = not SpellTimers.isEnabled()
+  SpellTimers.setEnabled(nextState)
+  updateStandaloneToggleBtn(SpellTimers.setupWindow.tsToggleBtn, "Enemy Timers", nextState)
+  setSetupStatus("Enemy Timers " .. (nextState and "ativado!" or "desativado."), nextState and "#00ff88" or "#ffaa55")
 end
 
-SpellTimers.setupWindow.configButton.onClick = function(widget)
+SpellTimers.setupWindow.tsMoveBtn.onClick = function()
+  local nextMove = not (SpellTimers.moveMode == true)
+  SpellTimers.setMoveMode(nextMove)
+  setSetupStatus(nextMove and "Arraste Enemy Timers e Friend Timers na tela." or "Posicao travada.", nextMove and "#00ff88" or "#ffaa55")
+end
+
+SpellTimers.setupWindow.tsResetPosBtn.onClick = function()
+  SpellTimers.resetPositions()
+  setSetupStatus("Posicoes de Enemy e Friend Timers resetadas.", "#00ff88")
+end
+
+SpellTimers.setupWindow.tsSpellListBtn.onClick = function()
   openSpellConfigEditor()
 end
 
-SpellTimers.setupWindow.charactersButton.onClick = function(widget)
+SpellTimers.setupWindow.tsCharactersBtn.onClick = function()
   schedule(0, function()
     if enemyTimersIsCurrent() then openCharacterEditor() end
   end)
 end
 
-SpellTimers.setupWindow.moveButton.onClick = function(widget)
-  SpellTimers.setMoveMode(not SpellTimers.moveMode)
+SpellTimers.setupWindow.hideFriendTimers.onCheckChange = function(_, checked)
+  if syncingSetupWindowUI then return end
+  storage.enemySpellHideFriendTimers = checked == true
+  if spellEditorWindow and spellEditorWindow.hideFriendTimers then
+    spellEditorWindow.hideFriendTimers:setChecked(checked == true)
+  end
+  SpellTimers.updatePanelsVisibility()
+  SpellTimers.refreshPanelBounds()
+  requestEnemyEscapeStateSave()
+  setSetupStatus("Ocultar Aliados: " .. (checked and "ON" or "OFF"), checked and "#00ff88" or "#ffaa55")
 end
 
+SpellTimers.setupWindow.ignoreSelf.onCheckChange = function(_, checked)
+  if syncingSetupWindowUI then return end
+  storage.enemySpellIgnoreSelf = checked == true
+  if spellEditorWindow and spellEditorWindow.ignoreSelf then
+    spellEditorWindow.ignoreSelf:setChecked(checked == true)
+  end
+  requestEnemyEscapeStateSave()
+  setSetupStatus("Ignorar Eu Mesmo: " .. (checked and "ON" or "OFF"), checked and "#00ff88" or "#ffaa55")
+end
+
+SpellTimers.setupWindow.tsApplyEnemyPosBtn.onClick = function()
+  local win = SpellTimers.setupWindow
+  local x = tonumber((win.tsEnemyX:getText() or ""):trim())
+  local y = tonumber((win.tsEnemyY:getText() or ""):trim())
+  if not x or not y then
+    setSetupStatus("Informe X e Y validos para Enemy Timers.", "#ff6666")
+    return
+  end
+  SpellTimers.setPanelPosition("enemy", x, y)
+  setSetupStatus("Posicao do Enemy Timers atualizada!", "#00ff88")
+end
+
+SpellTimers.setupWindow.tsApplyFriendPosBtn.onClick = function()
+  local win = SpellTimers.setupWindow
+  local x = tonumber((win.tsFriendX:getText() or ""):trim())
+  local y = tonumber((win.tsFriendY:getText() or ""):trim())
+  if not x or not y then
+    setSetupStatus("Informe X e Y validos para Friend Timers.", "#ff6666")
+    return
+  end
+  SpellTimers.setPanelPosition("friend", x, y)
+  setSetupStatus("Posicao do Friend Timers atualizada!", "#00ff88")
+end
+
+-- ============================================================================
+-- Leitura de spells, Sync Guild/Party e Deteccao de falas
+-- ============================================================================
 SpellTimers.getSpellsData = function()
   local source = tostring(storage.SpellTimers or "")
   if SpellTimers.spellDataCache and SpellTimers.spellDataCacheSource == source then
@@ -1631,9 +2561,6 @@ SpellTimers.getSpellsData = function()
       if spell ~= "" and (cooldown or cooldownText == "?") then
         spells[spell] = {
           spell = spell,
-          -- '?' means that the server-specific cooldown is unknown. Keep a
-          -- short internal lifetime so the speech is still visible without
-          -- claiming a precise availability time.
           cooldown = cooldown or 1,
           cooldownUnknown = cooldown == nil,
           activeCooldown = activeCooldown,
@@ -1697,16 +2624,27 @@ end
 local enemyTimersSync = {}
 do
   local channels = {
-    {setting = "enemySpellSyncGuild", checkbox = "syncGuild", name = "guild", queue = {}},
-    {setting = "enemySpellSyncParty", checkbox = "syncParty", name = "party", queue = {}}
+    {setting = "enemySpellSyncGuild", checkbox = "syncGuild", label = "Sync Guild", name = "guild", queue = {}},
+    {setting = "enemySpellSyncParty", checkbox = "syncParty", label = "Sync Party", name = "party", queue = {}}
   }
   local prefix = "[ET]S|"
-  local CHANNEL_TALK_MODE = (type(MessageModes) == "table" and MessageModes.Channel) or 7
-  local CHANNEL_HIGHLIGHT_MODE = (type(MessageModes) == "table" and MessageModes.ChannelHighlight) or 8
   local nextRequest = 0
   local autoRequestUntil = 0
   local lastWarning, lastWarningAt
-  local syncErrorReported = false
+
+  local function getChannelTalkMode()
+    return 7
+  end
+
+  local function isChannelMessageMode(mode)
+    if mode == getChannelTalkMode() then return true end
+    if MessageModes then
+      if mode == MessageModes.ChannelHighlight or mode == MessageModes.ChannelManagement or mode == MessageModes.GamemasterChannel then
+        return true
+      end
+    end
+    return mode == 7 or mode == 8 or mode == 10
+  end
 
   local function syncClock()
     return g_clock and g_clock.millis and g_clock.millis() or now or os.time() * 1000
@@ -1715,8 +2653,19 @@ do
   local function channelKind(id, name)
     if id == 0 then return "guild" end
     name = tostring(name or ""):trim():lower()
-    if name:find("guild", 1, true) then return "guild" end
-    if name == "party" or name == "grupo" then return "party" end
+    if name == "guild" or name == "guild chat" or name:find("guild", 1, true) then return "guild" end
+    if name == "party" or name == "grupo" or name == "party chat" then return "party" end
+  end
+
+  local function getTabChannelId(tab)
+    if not tab then return nil end
+    local tid = tonumber(tab.channelId)
+    if tid ~= nil then return tid end
+    if tab.tabPanel then
+      tid = tonumber(tab.tabPanel.channelId)
+      if tid ~= nil then return tid end
+    end
+    return nil
   end
 
   local function openChannelId(channel)
@@ -1724,45 +2673,48 @@ do
     if console and type(console.channels) == "table" then
       for rawId, name in pairs(console.channels) do
         local id = tonumber(rawId)
-        if id and (channelKind(id, name) == channel.name or (channel.id ~= nil and id == channel.id)) then
+        if id ~= nil and channelKind(id, name) == channel.name then
           return id
         end
       end
     end
 
-    local tabs = console and console.consoleTabBar
-    if not tabs then
-      local root = g_ui.getRootWidget()
-      tabs = root and root:recursiveGetChildById("consoleTabBar")
-    end
-    if tabs then
-      if channel.displayName and type(tabs.getTab) == "function" then
-        local ok, tab = pcall(function() return tabs:getTab(channel.displayName) end)
-        if ok and tab and tab.channelId ~= nil then
-          return tonumber(tab.channelId)
-        end
-      end
-      local tabList = type(tabs.tabs) == "table" and tabs.tabs
-      if not tabList and type(tabs.getTabs) == "function" then
-        local ok, list = pcall(function() return tabs:getTabs() end)
-        if ok and type(list) == "table" then tabList = list end
-      end
-      if type(tabList) == "table" then
+    local root = g_ui.getRootWidget()
+    local tabs = root and root:recursiveGetChildById("consoleTabBar")
+    if tabs and type(tabs.getTabs) == "function" then
+      local ok, tabList = pcall(function() return tabs:getTabs() end)
+      if ok and type(tabList) == "table" then
         for _, tab in ipairs(tabList) do
-          local id = tonumber(tab and tab.channelId)
-          if id then
-            local tabName = ""
-            if type(tab.getText) == "function" then
-              local ok, text = pcall(function() return tab:getText() end)
-              if ok and type(text) == "string" then tabName = text end
+          local tid = getTabChannelId(tab)
+          local tname = ""
+          pcall(function() tname = tostring(tab:getText() or "") end)
+          if tid ~= nil then
+            if channelKind(tid, tname) == channel.name then
+              return tid
             end
-            if channelKind(id, tabName) == channel.name or (channel.id ~= nil and id == channel.id) then
-              return id
+            if channel.displayName and tname == channel.displayName then
+              return tid
+            end
+            if channel.id ~= nil and tid == channel.id then
+              return tid
             end
           end
         end
       end
     end
+
+    if channel.displayName and tabs and type(tabs.getTab) == "function" then
+      local ok, tab = pcall(function() return tabs:getTab(channel.displayName) end)
+      if ok and tab then
+        local tid = getTabChannelId(tab)
+        if tid ~= nil then return tid end
+      end
+    end
+
+    if channel.openedId ~= nil then
+      return channel.openedId
+    end
+    return nil
   end
 
   local function validField(value, maxLength)
@@ -1774,39 +2726,6 @@ do
     channel.queue[#channel.queue + 1] = event
   end
 
-  local function dumpOpenChannels()
-    local parts = {}
-    local console = modules.game_console
-    if console and type(console.channels) == "table" then
-      for rawId, name in pairs(console.channels) do
-        parts[#parts + 1] = "ch[" .. tostring(rawId) .. "]=" .. tostring(name)
-      end
-    end
-    local tabs = console and console.consoleTabBar
-    if not tabs then
-      local root = g_ui.getRootWidget()
-      tabs = root and root:recursiveGetChildById("consoleTabBar")
-    end
-    if tabs then
-      local tabList = type(tabs.tabs) == "table" and tabs.tabs
-      if not tabList and type(tabs.getTabs) == "function" then
-        local ok, list = pcall(function() return tabs:getTabs() end)
-        if ok and type(list) == "table" then tabList = list end
-      end
-      if type(tabList) == "table" then
-        for _, tab in ipairs(tabList) do
-          local tabName = ""
-          if type(tab.getText) == "function" then
-            local ok, text = pcall(function() return tab:getText() end)
-            if ok and type(text) == "string" then tabName = text end
-          end
-          parts[#parts + 1] = "tab(" .. tostring(tab.channelId) .. ")=" .. tabName
-        end
-      end
-    end
-    return #parts > 0 and table.concat(parts, ", ") or "nenhum"
-  end
-
   function enemyTimersSync.publish(name, spell, timer)
     if storage.enemySpellSyncGuild ~= true and storage.enemySpellSyncParty ~= true then return end
     if not timer or not validField(name, 48) or not validField(spell.spell, 100) then return end
@@ -1815,21 +2734,17 @@ do
     for _, channel in ipairs(channels) do
       if storage[channel.setting] == true then
         enqueue(channel, {key = key, name = name, spell = spell.spell, timer = timer, readyAt = readyAt})
-        local openId = openChannelId(channel)
-        print("[Enemy Timers] sync fila (" .. channel.name .. "): " .. name .. " -> " .. spell.spell ..
-            " | openId=" .. tostring(openId) .. " cachedId=" .. tostring(channel.id))
-        if not openId then
-          print("[Enemy Timers] canais abertos: " .. dumpOpenChannels())
-        end
       end
     end
   end
 
   function enemyTimersSync.receive(sender, mode, text, channelId)
     local isSync = text:sub(1, 4) == "[ET]"
-    if mode ~= CHANNEL_TALK_MODE and mode ~= CHANNEL_HIGHLIGHT_MODE then return isSync end
+    if not isChannelMessageMode(mode) then return isSync end
     for _, channel in ipairs(channels) do
-      if channelId ~= nil and tonumber(channelId) == openChannelId(channel) then
+      local openId = openChannelId(channel)
+      if openId == nil and channel.name == "guild" then openId = 0 end
+      if channelId ~= nil and openId ~= nil and tonumber(channelId) == openId then
         if not isSync or storage[channel.setting] ~= true or
             normalizeEnemyPlayerName(sender) == normalizeEnemyPlayerName(player:getName()) or
             #text > 240 or text:sub(1, #prefix) ~= prefix then return true end
@@ -1874,6 +2789,7 @@ do
   local function flush(channel, id, clock)
     if clock < (channel.nextSend or 0) then return end
     local now = os.time()
+    local talkMode = getChannelTalkMode()
     local line = prefix
     for i = #channel.queue, 1, -1 do
       local event = channel.queue[i]
@@ -1881,7 +2797,7 @@ do
         if clock > event.expiresAt then
           table.remove(channel.queue, i)
         else
-          pcall(g_game.talkChannel, CHANNEL_TALK_MODE, id, event.warning)
+          pcall(g_game.talkChannel, talkMode, id, event.warning)
           table.remove(channel.queue, i)
           channel.nextSend = clock + 1500
           return
@@ -1904,10 +2820,13 @@ do
       table.remove(channel.queue, 1)
     end
     if sent > 0 then
-      local sentOk, sentErr = pcall(g_game.talkChannel, CHANNEL_TALK_MODE, id, line)
-      print("[Enemy Timers] sync envio (" .. channel.name .. "): id=" .. tostring(id) ..
-          " mode=" .. tostring(CHANNEL_TALK_MODE) .. " ok=" .. tostring(sentOk) ..
-          (sentOk and "" or (" err=" .. tostring(sentErr))) .. " msg=" .. line)
+      local ok, err = pcall(g_game.talkChannel, talkMode, id, line)
+      if ok then
+        setSetupStatus("Sync " .. channel.name .. " (ID " .. tostring(id) .. "): enviado!", "#00ff88")
+      else
+        print("[Enemy Timers] erro talkChannel (" .. tostring(channel.name) .. ", id=" .. tostring(id) .. "): " .. tostring(err))
+        setSetupStatus("Erro ao enviar no chat " .. channel.name .. ".", "#ff6666")
+      end
       channel.nextSend = clock + 1500
     end
   end
@@ -1917,15 +2836,18 @@ do
     local checkbox = SpellTimers.setupWindow[selected.checkbox]
     checkbox:setChecked(storage[selected.setting] == true)
     checkbox.onCheckChange = function(_, checked)
+      if syncingSetupWindowUI then return end
       storage[selected.setting] = checked == true
       selected.queue = {}
       nextRequest = 0
       requestEnemyEscapeStateSave()
+      setSetupStatus(selected.label .. ": " .. (checked and "ON" or "OFF"), checked and "#00ff88" or "#ffaa55")
     end
   end
   local warningCheckbox = SpellTimers.setupWindow.shareUnjust
   warningCheckbox:setChecked(storage.enemySpellShareUnjust == true)
   warningCheckbox.onCheckChange = function(_, checked)
+    if syncingSetupWindowUI then return end
     storage.enemySpellShareUnjust = checked == true
     for _, channel in ipairs(channels) do
       for i = #channel.queue, 1, -1 do
@@ -1933,22 +2855,42 @@ do
       end
     end
     requestEnemyEscapeStateSave()
+    setSetupStatus("Avisar Unjust: " .. (checked and "ON" or "OFF"), checked and "#00ff88" or "#ffaa55")
+  end
+
+  function enemyTimersSync.openChannel(channelId, channelName)
+    if not enemyTimersIsCurrent() then return end
+    local id = tonumber(channelId)
+    if id == nil then return end
+    for _, channel in ipairs(channels) do
+      if channelKind(id, channelName) == channel.name then
+        channel.id = id
+        channel.openedId = id
+        channel.displayName = channelName
+      end
+    end
+  end
+
+  function enemyTimersSync.closeChannel(channelId)
+    if not enemyTimersIsCurrent() then return end
+    local id = tonumber(channelId)
+    if id == nil then return end
+    for _, channel in ipairs(channels) do
+      if channel.openedId == id then
+        channel.openedId = nil
+      end
+    end
   end
 
   function enemyTimersSync.channelList(list)
     if not enemyTimersIsCurrent() or type(list) ~= "table" then return end
-    for _, channel in ipairs(channels) do
-      if not openChannelId(channel) then
-        channel.id, channel.displayName = nil, nil
-      end
-    end
+    for _, channel in ipairs(channels) do channel.id, channel.displayName = nil, nil end
     for _, entry in pairs(list) do
       if type(entry) == "table" then
-        local id = tonumber(entry[1] or entry.id)
-        local entryName = entry[2] or entry.name
+        local id = tonumber(entry[1])
         for _, channel in ipairs(channels) do
-          if id and channelKind(id, entryName) == channel.name then
-            channel.id, channel.displayName = id, entryName
+          if id ~= nil and channelKind(id, entry[2]) == channel.name then
+            channel.id, channel.displayName = id, entry[2]
           end
         end
       end
@@ -1980,47 +2922,46 @@ do
 
   SpellTimers.syncMacro = macro(250, function()
     if not enemyTimersIsCurrent() or not SpellTimers.isEnabled() then return end
-    local ok, err = pcall(function()
-      if not g_game.isOnline() then
-        nextRequest = 0
-        autoRequestUntil = 0
-        lastWarning, lastWarningAt = nil, nil
-        for _, channel in ipairs(channels) do
-          channel.id, channel.displayName = nil, nil
-          channel.nextJoin, channel.nextSend, channel.queue = nil, nil, {}
-        end
-        return
-      end
-
-      local clock = syncClock()
-      local needsChannels = false
+    if not g_game.isOnline() then
+      nextRequest = 0
+      autoRequestUntil = 0
+      lastWarning, lastWarningAt = nil, nil
       for _, channel in ipairs(channels) do
-        if storage[channel.setting] == true then
-          local id = openChannelId(channel)
-          if id then
-            channel.id = id
-            flush(channel, id, clock)
-          elseif channel.id and clock >= (channel.nextJoin or 0) then
-            g_game.joinChannel(channel.id)
-            channel.nextJoin = clock + 5000
-            needsChannels = true
-          elseif not channel.id then
-            needsChannels = true
-          end
+        channel.id, channel.openedId, channel.displayName = nil, nil, nil
+        channel.nextJoin, channel.nextSend, channel.queue = nil, nil, {}
+      end
+      return
+    end
+
+    local clock = syncClock()
+    local needsChannels = false
+    for _, channel in ipairs(channels) do
+      if storage[channel.setting] == true then
+        local id = openChannelId(channel)
+        if id == nil and channel.name == "guild" then
+          -- No protocolo Tibia/DBO, o canal da guild e sempre ID 0.
+          -- Envia direto mesmo que o cliente nao exponha console.channels / tab.channelId.
+          id = 0
+        end
+        if id ~= nil then
+          channel.id = id
+          flush(channel, id, clock)
+        elseif channel.id ~= nil and clock >= (channel.nextJoin or 0) then
+          pcall(g_game.joinChannel, channel.id)
+          channel.nextJoin = clock + 5000
+          needsChannels = true
+        elseif channel.id == nil then
+          needsChannels = true
         end
       end
-      if needsChannels and clock >= nextRequest then
-        nextRequest = clock + 30000
-        local root = g_ui.getRootWidget()
-        if root and not root:recursiveGetChildById("channelsWindow") then
-          autoRequestUntil = clock + 5000
-          g_game.requestChannels()
-        end
+    end
+    if needsChannels and clock >= nextRequest then
+      nextRequest = clock + 30000
+      local root = g_ui.getRootWidget()
+      if root and not root:recursiveGetChildById("channelsWindow") then
+        autoRequestUntil = clock + 5000
+        pcall(g_game.requestChannels)
       end
-    end)
-    if not ok and not syncErrorReported then
-      syncErrorReported = true
-      print("[Enemy Timers] sync protegido: " .. tostring(err))
     end
   end)
 end
@@ -2029,13 +2970,28 @@ EnemyTimersChannelSyncHandler = enemyTimersSync
 if EnemyTimersChannelSyncDispatcherInstalled ~= true then
   onChannelList(function(list)
     local handler = EnemyTimersChannelSyncHandler
-    if handler then handler.channelList(list) end
+    if handler and handler.channelList then handler.channelList(list) end
   end)
   onTextMessage(function(mode, text)
     local handler = EnemyTimersChannelSyncHandler
-    if handler then handler.textMessage(mode, text) end
+    if handler and handler.textMessage then handler.textMessage(mode, text) end
   end)
   EnemyTimersChannelSyncDispatcherInstalled = true
+end
+if EnemyTimersOpenChannelDispatcherInstalled ~= true then
+  if type(onOpenChannel) == "function" then
+    onOpenChannel(function(channelId, channelName)
+      local handler = EnemyTimersChannelSyncHandler
+      if handler and handler.openChannel then handler.openChannel(channelId, channelName) end
+    end)
+  end
+  if type(onCloseChannel) == "function" then
+    onCloseChannel(function(channelId)
+      local handler = EnemyTimersChannelSyncHandler
+      if handler and handler.closeChannel then handler.closeChannel(channelId) end
+    end)
+  end
+  EnemyTimersOpenChannelDispatcherInstalled = true
 end
 
 local function enemyTimersHandleTalk(name, level, mode, text, channelId, pos)
@@ -2076,8 +3032,6 @@ local function enemyTimersHandleTalk(name, level, mode, text, channelId, pos)
   if not ok then print("[Enemy Timers] onTalk protegido: " .. tostring(message)) end
 end
 
--- O executor nao oferece um unregister de onTalk. Um dispatcher unico evita
--- acumular um novo callback completo a cada reload do modulo.
 EnemyTimersTalkHandler = enemyTimersHandleTalk
 if EnemyTimersTalkDispatcherInstalled ~= true then
   onTalk(function(name, level, mode, text, channelId, pos)
@@ -2089,6 +3043,9 @@ if EnemyTimersTalkDispatcherInstalled ~= true then
   EnemyTimersTalkDispatcherInstalled = true
 end
 
+-- ============================================================================
+-- Texto acima do player e aviso KILL OK na Battle List
+-- ============================================================================
 getSpellsText = function(playerName, creature)
   if isFriendTimerPlayer(playerName, creature) then return "" end
   local spells = findEnemyPlayerTimers(playerName)
@@ -2123,10 +3080,6 @@ refreshEnemyBattleText = function(playerName)
   end
 end
 
--- Aviso seguro dentro da lista Battle. O texto do creature acima do sprite
--- nao e a mesma coisa que a linha do Battle; por isso o rascunho tambem
--- decorava a label nativa da linha. Aqui nao usamos addTopWidget, que era a
--- parte mais sensivel e podia derrubar o cliente durante reload.
 local battleKillRows = {}
 local battleKillActive = true
 local battleKillErrorReported = false
@@ -2310,8 +3263,6 @@ local function updateTimers()
           spellData.label = SpellTimers.addLabel("", "white", friend)
           spellData.displayMode = nil
         end
-        -- Usa o relogio para que atrasos do macro nao congelem o contador.
-        -- Tambem recupera registros criados antes desta versao.
         local cooldown = tonumber(spellData.cooldown) or 0
         local activeRemaining = tonumber(spellData.activeRemaining) or 0
         spellData.expiresAt = tonumber(spellData.expiresAt) or (now + cooldown)
@@ -2344,8 +3295,6 @@ local function updateTimers()
       end
     end
 
-    -- Nao remova entradas da tabela durante pairs; deixe o iterador terminar
-    -- e faca a destruicao em uma segunda passada.
     for _, item in ipairs(expired) do
       if spells.labels[item.name] == item.data then
         if item.data.label then pcall(function() item.data.label:destroy() end) end
@@ -2368,13 +3317,11 @@ local function updateTimers()
       end
     end
 
-    -- O cooldown usa o relogio, mesmo se o player sair da tela por alguns instantes.
     if not enemyTimersHasEntries(spells.labels) then
       SpellTimers.timers[playerName] = nil
     end
   end
 
-  -- Recalcula a Battle no mesmo ciclo em que um cooldown termina.
   if battleKillDirty then pcall(updateBattleKillMarks) end
 end
 
@@ -2418,6 +3365,9 @@ SpellTimers.setEnabled = function(enabled)
   requestEnemyEscapeStateSave()
 end
 
+-- ============================================================================
+-- API publica (opcional para integracao com outros scripts) e Botao no Bot
+-- ============================================================================
 EnemyTimersAPI = {
   isEnabled = function()
     return SpellTimers.isEnabled()
@@ -2473,19 +3423,10 @@ EnemyTimersAPI = {
     local checked = value == true
     if key == "syncGuild" then
       storage.enemySpellSyncGuild = checked
-      if SpellTimers.setupWindow and SpellTimers.setupWindow.syncGuild then
-        SpellTimers.setupWindow.syncGuild:setChecked(checked)
-      end
     elseif key == "syncParty" then
       storage.enemySpellSyncParty = checked
-      if SpellTimers.setupWindow and SpellTimers.setupWindow.syncParty then
-        SpellTimers.setupWindow.syncParty:setChecked(checked)
-      end
     elseif key == "shareUnjust" then
       storage.enemySpellShareUnjust = checked
-      if SpellTimers.setupWindow and SpellTimers.setupWindow.shareUnjust then
-        SpellTimers.setupWindow.shareUnjust:setChecked(checked)
-      end
     elseif key == "hideFriendTimers" then
       storage.enemySpellHideFriendTimers = checked
       if spellEditorWindow and spellEditorWindow.hideFriendTimers then
@@ -2499,6 +3440,7 @@ EnemyTimersAPI = {
         spellEditorWindow.ignoreSelf:setChecked(checked)
       end
     end
+    refreshSetupWindowUI()
     requestEnemyEscapeStateSave()
   end,
   openSpellList = function()
@@ -2514,6 +3456,15 @@ EnemyTimersAPI = {
   end,
   onPositionChanged = nil
 }
+
+-- Botao proprio no bot para abrir o painel standalone
+if EnemyTimersStandaloneButton and not (EnemyTimersStandaloneButton.isDestroyed and EnemyTimersStandaloneButton:isDestroyed()) then
+  EnemyTimersStandaloneButton.onClick = openEnemyTimersSetupWindow
+else
+  EnemyTimersStandaloneButton = UI.Button("TimeSpell Enemy", openEnemyTimersSetupWindow)
+end
+
+refreshSetupWindowUI()
 
 EnemyTimersRuntime = {
   stop = function()
