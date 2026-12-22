@@ -991,6 +991,7 @@ MainWindow
   TextEdit
     id: searchEdit
     anchors.left: searchLabel.right
+    top: countLabel.bottom
     anchors.top: countLabel.bottom
     margin-left: 6
     margin-top: 2
@@ -1185,6 +1186,7 @@ local function getEnemyCacheStore()
     if type(g_resources.readFileContents) == "function" then
       local ok, raw = pcall(g_resources.readFileContents, ENEMY_CACHE_PATH)
       if ok and type(raw) == "string" and raw ~= "" and json and type(json.decode) == "function" then
+        raw = raw:gsub("^\239\187\191", "")
         local decOk, tbl = pcall(json.decode, raw)
         if decOk and type(tbl) == "table" then
           loaded = tbl
@@ -1282,6 +1284,48 @@ local function readEnemyConfigFile(fileName)
   return nil
 end
 
+local function ensureFightKubuInEscapeTypesFile()
+  if not g_resources then return end
+  local configName = enemyTimersConfigName()
+  local paths = {
+    ENEMY_CACHE_DIR .. "/enemy_escape_types.txt",
+    "/configs/enemy_escape_types.txt",
+    "configs/enemy_escape_types.txt"
+  }
+  if configName ~= "" then
+    table.insert(paths, 1, "/bot/" .. configName .. "/configs/enemy_escape_types.txt")
+  end
+  for _, path in ipairs(paths) do
+    local exists = type(g_resources.fileExists) ~= "function" or g_resources.fileExists(path)
+    if exists and type(g_resources.readFileContents) == "function" then
+      local ok, raw = pcall(g_resources.readFileContents, path)
+      if ok and type(raw) == "string" and raw:trim() ~= "" then
+        local hasFightKubu = false
+        for _, rawLine in ipairs(raw:split("\n")) do
+          local line = tostring(rawLine or ""):trim()
+          if line ~= "" and not line:match("^#") then
+            local sp = line:match("^([^|]+)|")
+            if sp and sp:trim():lower():gsub("%s+", " ") == "fight kubu" then
+              hasFightKubu = true
+              break
+            end
+          end
+        end
+        if not hasFightKubu then
+          local sep = raw:sub(-1) == "\n" and "" or "\n"
+          local updated = raw .. sep .. "fight kubu|fuga\n"
+          if type(g_resources.writeFileContents) == "function" then
+            pcall(g_resources.writeFileContents, path, updated)
+          elseif type(writeFile) == "function" then
+            pcall(writeFile, path, updated)
+          end
+        end
+        return
+      end
+    end
+  end
+end
+
 local function enemyGlobalSpecialCategories()
   if enemyGlobalSpecialCategoryCache then return enemyGlobalSpecialCategoryCache end
 
@@ -1305,6 +1349,8 @@ local function enemyGlobalSpecialCategories()
   local configured = parseSpecialTypes(readEnemyConfigFile("enemy_escape_types.txt"))
   if not enemyTimersHasEntries(configured) then
     configured = parseSpecialTypes(DEFAULT_GLOBAL_SPECIAL_TYPES)
+  elseif not configured["fight kubu"] then
+    configured["fight kubu"] = "fuga"
   end
   enemyGlobalSpecialCategoryCache = configured
   return configured
@@ -1334,6 +1380,41 @@ local function saveEnemyCharacterCatalog()
   invalidateEnemyCharacterCache()
   scheduleEnemyCacheSave()
   return true
+end
+
+do
+  if storage.enemyTimersSharedCatalogV7 ~= true then
+    local catalog = ensureEnemyCharacterCatalog()
+    local fightKubuChars = {
+      "Goku", "Piccolo", "Gohan", "Buu", "Broly", "Kuririn",
+      "Kefla", "Kame", "Zaiko", "Jiren", "Chilled", "C18"
+    }
+    local changed = false
+    for _, charName in ipairs(fightKubuChars) do
+      local entry = catalog.characters[charName]
+      if type(entry) == "table" and type(entry.spells) == "table" then
+        local hasFightKubu = false
+        for _, sp in ipairs(entry.spells) do
+          local spName = type(sp) == "table" and (sp.spell or sp.name) or sp
+          if tostring(spName or ""):trim():lower():gsub("%s+", " ") == "fight kubu" then
+            hasFightKubu = true
+            break
+          end
+        end
+        if not hasFightKubu then
+          table.insert(entry.spells, {category = "custom", spell = "fight kubu"})
+          entry.updatedAt = os.time()
+          changed = true
+        end
+      end
+    end
+    ensureFightKubuInEscapeTypesFile()
+    enemyGlobalSpecialCategoryCache = nil
+    if changed then
+      saveEnemyCharacterCatalog()
+    end
+    storage.enemyTimersSharedCatalogV7 = true
+  end
 end
 
 local function requestEnemyEscapeStateSave()
