@@ -40,33 +40,33 @@ end
 
 -- Cadastra as spells e os personagens incluidos no pacote uma vez por perfil.
 local BUNDLED_CHARACTER_SPECS = {
-  {"Goku", {"fly kubu", "kaioken", "ryuken"}},
+  {"Goku", {"fly kubu", "fight kubu", "kaioken", "ryuken"}},
   {"Vegeta", {"fly kubu", "ultra ego", "afterimage"}},
-  {"Piccolo", {"fly kubu", "makuhoidan", "ki sense"}},
+  {"Piccolo", {"fly kubu", "fight kubu", "makuhoidan", "ki sense"}},
   {"C17", {"fly kubu", "android barrier", "energy field"}},
-  {"Gohan", {"fly kubu", "beast awakening", "beast rush"}},
+  {"Gohan", {"fly kubu", "fight kubu", "beast awakening", "beast rush"}},
   {"Trunks", {"fly kubu", "burning vanish", "shining sword attack"}},
   {"Cell", {"fly kubu", "cell rebirth", "cell juniors"}},
   {"Freeza", {"fly kubu", "death vanish", "supernova"}},
-  {"Buu", {"fly kubu", "elastic grab", "chocolate beam"}},
-  {"Broly", {"fly kubu", "wrathful rage", "gigantic roar"}},
+  {"Buu", {"fly kubu", "fight kubu", "elastic grab", "chocolate beam"}},
+  {"Broly", {"fly kubu", "fight kubu", "wrathful rage", "gigantic roar"}},
   {"Goten", {"fly kubu", "hide and seek", "fusion dance"}},
-  {"Kuririn", {"fly kubu", "taiyoken", "kienzan break"}},
+  {"Kuririn", {"fly kubu", "fight kubu", "taiyoken", "kienzan break"}},
   {"Janemba", {"fly kubu", "dimension grab", "hell dimension"}},
   {"Tapion", {"fly kubu", "sealing sword", "hero flute"}},
   {"Hitto", {"fly kubu", "time skip", "time cage"}},
-  {"Kefla", {"fly kubu", "limit breaker", "gigantic ray"}},
+  {"Kefla", {"fly kubu", "fight kubu", "limit breaker", "gigantic ray"}},
   {"Vegetto", {"fly kubu", "potara power", "ki transfer"}},
-  {"Kame", {"fly kubu", "mafuba", "turtle seal"}},
+  {"Kame", {"fly kubu", "fight kubu", "mafuba", "turtle seal"}},
   {"Kaioh", {"fly kubu", "unlock ability", "kaioshin sanctuary"}},
   {"Goku Black", {"fly kubu", "rose mist", "divine ritual"}},
   {"Zamasu", {"fly kubu", "divine regeneration", "immortal body"}},
-  {"Zaiko", {"fly kubu", "soul prison", "evil eye"}},
-  {"Jiren", {"fly kubu", "lone warrior", "counter stance"}},
+  {"Zaiko", {"fly kubu", "fight kubu", "soul prison", "evil eye"}},
+  {"Jiren", {"fly kubu", "fight kubu", "lone warrior", "counter stance"}},
   {"Shenron", {"fly kubu", "dragon command", "dragon mirror"}},
   {"Bills", {"fly kubu", "hakaishin swap", "divine nap"}},
-  {"Chilled", {"fly kubu", "dying star", "tail strangle"}},
-  {"C18", {"fly kubu", "energy overload", "android squad"}},
+  {"Chilled", {"fly kubu", "fight kubu", "dying star", "tail strangle"}},
+  {"C18", {"fly kubu", "fight kubu", "energy overload", "android squad"}},
   {"Whis", {"fly kubu", "angel staff", "temporal rewind"}},
   {"Kagome", {"fly kubu", "sacred barrier", "shikon jewel"}}
 }
@@ -87,66 +87,67 @@ local function populateBundledCharacters(catalog)
 end
 
 do
-  if storage.enemyTimersSharedCatalogV5 ~= true or type(storage.SpellTimers) ~= "string" or storage.SpellTimers:trim() == "" then
+  if storage.enemyTimersSharedCatalogV6 ~= true or type(storage.SpellTimers) ~= "string" or storage.SpellTimers:trim() == "" then
     local bundledSpells = [=[fly kubu,45,2,Fly Kubu,fuga
+fight kubu,40,3,Fight Kubu,fuga
 kaioken,35,8,Kaioken,utilidade
 ryuken,8,3,Ryuken,utilidade
 ultra ego,50,6,Ultra Ego,fuga
-afterimage,60,5,Afterimage,fuga
-makuhoidan,40,3,Makuhoidan,utilidade
+afterimage,60,4,Afterimage,fuga
+makuhoidan,45,3,Makuhoidan,utilidade
 ki sense,30,5,Ki Sense,utilidade
-android barrier,60,4,Android Barrier,fuga
-energy field,60,4,Energy Field,fuga
+android barrier,45,4,Android Barrier,fuga
+energy field,60,3,Energy Field,fuga
 beast awakening,40,10,Beast Awakening,utilidade
-beast rush,4,0,Beast Rush,utilidade
+beast rush,3.5,0,Beast Rush,utilidade
 burning vanish,60,3,Burning Vanish,fuga
-shining sword attack,40,0,Shining Sword,utilidade
+shining sword attack,45,0,Shining Sword,utilidade
 cell rebirth,60,1,Cell Rebirth,fuga
-cell juniors,60,3,Cell Juniors,fuga
-death vanish,60,3,Death Vanish,fuga
-supernova,60,3,Supernova,utilidade
+cell juniors,45,4,Cell Juniors,fuga
+death vanish,45,3,Death Vanish,fuga
+supernova,40,3,Supernova,utilidade
 elastic grab,25,4,Elastic Grab,utilidade
-chocolate beam,40,2,Chocolate Beam,utilidade
+chocolate beam,45,3,Chocolate Beam,utilidade
 wrathful rage,35,8,Wrathful Rage,utilidade
 gigantic roar,40,3,Gigantic Roar,utilidade
 hide and seek,60,3,Hide and Seek,fuga
-fusion dance,35,5,Fusion Dance,utilidade
-taiyoken,60,6,Taiyoken,utilidade
-kienzan break,35,0,Kienzan Break,utilidade
-dimension grab,30,2,Dimension Grab,utilidade
-hell dimension,50,5,Hell Dimension,fuga
-sealing sword,30,4,Sealing Sword,utilidade
+fusion dance,40,5,Fusion Dance,utilidade
+taiyoken,45,6,Taiyoken,utilidade
+kienzan break,30,0,Kienzan Break,utilidade
+dimension grab,35,2,Dimension Grab,utilidade
+hell dimension,60,5,Hell Dimension,fuga
+sealing sword,35,4,Sealing Sword,utilidade
 hero flute,40,15,Hero Flute,utilidade
-time skip,60,3,Time Skip,fuga
-time cage,40,2,Time Cage,utilidade
+time skip,45,3,Time Skip,fuga
+time cage,35,3,Time Cage,utilidade
 limit breaker,45,10,Limit Breaker,utilidade
 gigantic ray,10,0,Gigantic Ray,utilidade
 potara power,60,30,Potara Power,utilidade
 ki transfer,30,0,Ki Transfer,fuga
-mafuba,45,2,Mafuba,utilidade
-turtle seal,50,3,Turtle Seal,utilidade
+mafuba,40,3,Mafuba,utilidade
+turtle seal,40,3,Turtle Seal,utilidade
 unlock ability,60,20,Unlock Ability,fuga
 kaioshin sanctuary,45,6,Kaioshin Sanctuary,utilidade
-rose mist,60,3,Rose Mist,fuga
+rose mist,45,3,Rose Mist,fuga
 divine ritual,60,7,Divine Ritual,fuga
 divine regeneration,45,6,Divine Regeneration,fuga
 immortal body,60,10,Immortal Body,fuga
-soul prison,18,2,Soul Prison,utilidade
-evil eye,50,15,Evil Eye,utilidade
+soul prison,35,2,Soul Prison,utilidade
+evil eye,60,15,Evil Eye,utilidade
 lone warrior,40,8,Lone Warrior,utilidade
-counter stance,25,3,Counter Stance,fuga
-dragon command,35,4,Dragon Command,fuga
-dragon mirror,45,4,Dragon Mirror,utilidade
+counter stance,30,3,Counter Stance,fuga
+dragon command,40,5,Dragon Command,fuga
+dragon mirror,35,6,Dragon Mirror,utilidade
 hakaishin swap,35,1,Hakaishin Swap,fuga
 divine nap,50,1,Divine Nap,fuga
-dying star,50,5,Dying Star,utilidade
-tail strangle,40,3,Tail Strangle,utilidade
+dying star,60,5,Dying Star,utilidade
+tail strangle,45,3,Tail Strangle,utilidade
 energy overload,45,15,Energy Overload,utilidade
 android squad,45,10,Android Squad,utilidade
-angel staff,5,0,Angel Staff,utilidade
-temporal rewind,60,4,Temporal Rewind,fuga
-sacred barrier,45,5,Sacred Barrier,fuga
-shikon jewel,45,8,Shikon Jewel,fuga]=]
+angel staff,4.5,0,Angel Staff,utilidade
+temporal rewind,60,3,Temporal Rewind,fuga
+sacred barrier,50,5,Sacred Barrier,fuga
+shikon jewel,50,8,Shikon Jewel,fuga]=]
 
     local bundledByName = {}
     local bundledOrder = {}
@@ -186,6 +187,7 @@ shikon jewel,45,8,Shikon Jewel,fuga]=]
     storage.enemyTimersSharedCatalogV3 = true
     storage.enemyTimersSharedCatalogV4 = true
     storage.enemyTimersSharedCatalogV5 = true
+    storage.enemyTimersSharedCatalogV6 = true
   end
 end
 
@@ -217,6 +219,7 @@ end
 
 local DEFAULT_GLOBAL_SPECIAL_TYPES = [[
 fly kubu|fuga
+fight kubu|fuga
 kaioken|utilidade
 ryuken|utilidade
 ultra ego|fuga
