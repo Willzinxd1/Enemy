@@ -1,4 +1,3 @@
-```lua
 -- ============================================================================
 -- Enemy Timers (TimeSpell Enemy) - Versao Standalone (Independente)
 -- Nao depende do ConfigPanel nem de arquivos .otui externos.
@@ -3664,4 +3663,3 @@ EnemyTimersRuntime = {
     end
   end
 }
-```
